@@ -2,6 +2,9 @@ import { ParkingGrid } from "@/components/dashboard/ParkingGrid";
 import { TypesManagement } from "@/components/dashboard/TypesManagement";
 import { ParkingMetrics } from "@/components/dashboard/ParkingMetrics";
 import { AdminFeeManagement } from "@/components/dashboard/AdminFeeManagement";
+import { RevenueChart } from "@/components/dashboard/RevenueChart";
+import { UsageStats } from "@/components/dashboard/UsageStats";
+import { CustomerStats } from "@/components/dashboard/CustomerStats";
 
 const AdminDashboard = () => {
   return (
@@ -19,8 +22,17 @@ const AdminDashboard = () => {
             <div className="mb-6">
               <ParkingMetrics />
             </div>
+            <div className="grid grid-cols-1 lg:grid-cols-8 gap-6 mb-6">
+              <RevenueChart />
+              <UsageStats />
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-8 gap-6 mb-6">
+              <CustomerStats />
+              <div className="col-span-4">
+                <AdminFeeManagement />
+              </div>
+            </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-              <AdminFeeManagement />
               <TypesManagement />
             </div>
             <div className="mb-6">
