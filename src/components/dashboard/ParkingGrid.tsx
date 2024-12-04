@@ -4,12 +4,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 
 type ParkingSlot = {
   id: string;
   status: "available" | "occupied" | "reserved";
   type: "regular" | "vip" | "disabled";
   vehicleId?: string;
+  entryTime?: Date;
+  duration?: number; // in minutes
 };
 
 type Vehicle = {
@@ -27,11 +30,29 @@ const mockSlots: ParkingSlot[] = Array.from({ length: 20 }, (_, i) => ({
   id: `slot-${i + 1}`,
   status: Math.random() > 0.5 ? "available" : "occupied",
   type: i < 5 ? "vip" : i < 15 ? "regular" : "disabled",
+  ...(Math.random() > 0.5 && {
+    vehicleId: "1",
+    entryTime: new Date(Date.now() - Math.random() * 86400000),
+  }),
 }));
 
-export const ParkingGrid = () => {
+export const ParkingGrid = ({ isAdmin = false }) => {
   const [slots, setSlots] = useState<ParkingSlot[]>(mockSlots);
   const [selectedVehicle, setSelectedVehicle] = useState<string>("");
+
+  const calculateDuration = (entryTime?: Date) => {
+    if (!entryTime) return 0;
+    const now = new Date();
+    const diff = now.getTime() - entryTime.getTime();
+    return Math.round(diff / (1000 * 60)); // Convert to minutes
+  };
+
+  const calculateFee = (duration: number, type: string) => {
+    const baseRate = type === "vip" ? 50 : 30;
+    const hourlyRate = type === "vip" ? 100 : 60;
+    const hours = Math.ceil(duration / 60);
+    return baseRate + (hours * hourlyRate);
+  };
 
   const handleAssignSlot = (slotId: string) => {
     if (!selectedVehicle) return;
@@ -39,11 +60,31 @@ export const ParkingGrid = () => {
     setSlots(
       slots.map((slot) =>
         slot.id === slotId
-          ? { ...slot, status: "occupied", vehicleId: selectedVehicle }
+          ? {
+              ...slot,
+              status: "occupied",
+              vehicleId: selectedVehicle,
+              entryTime: new Date(),
+            }
           : slot
       )
     );
     setSelectedVehicle("");
+  };
+
+  const handleEndParking = (slotId: string) => {
+    setSlots(
+      slots.map((slot) =>
+        slot.id === slotId
+          ? {
+              ...slot,
+              status: "available",
+              vehicleId: undefined,
+              entryTime: undefined,
+            }
+          : slot
+      )
+    );
   };
 
   return (
@@ -82,6 +123,13 @@ export const ParkingGrid = () => {
                   >
                     {slot.status.charAt(0).toUpperCase() + slot.status.slice(1)}
                   </div>
+                  {slot.entryTime && (
+                    <div className="mt-2">
+                      <Badge variant="secondary">
+                        {calculateDuration(slot.entryTime)} mins
+                      </Badge>
+                    </div>
+                  )}
                 </div>
               </Card>
             </DialogTrigger>
@@ -91,8 +139,20 @@ export const ParkingGrid = () => {
               </DialogHeader>
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Current Status</label>
-                  <p className="text-sm">{slot.status}</p>
+                  <p className="text-sm font-medium">Current Status: {slot.status}</p>
+                  {slot.entryTime && (
+                    <>
+                      <p className="text-sm">
+                        Entry Time: {slot.entryTime.toLocaleString()}
+                      </p>
+                      <p className="text-sm">
+                        Duration: {calculateDuration(slot.entryTime)} minutes
+                      </p>
+                      <p className="text-sm font-semibold">
+                        Current Fee: ₱{calculateFee(calculateDuration(slot.entryTime), slot.type)}
+                      </p>
+                    </>
+                  )}
                 </div>
                 {slot.status === "available" && (
                   <div className="space-y-4">
@@ -119,6 +179,15 @@ export const ParkingGrid = () => {
                       Assign Vehicle
                     </Button>
                   </div>
+                )}
+                {slot.status === "occupied" && isAdmin && (
+                  <Button
+                    variant="destructive"
+                    onClick={() => handleEndParking(slot.id)}
+                    className="w-full"
+                  >
+                    End Parking
+                  </Button>
                 )}
               </div>
             </DialogContent>
