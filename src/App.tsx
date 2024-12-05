@@ -14,6 +14,9 @@ import { ParkingGrid } from "./components/dashboard/ParkingGrid";
 import { AdminFeeManagement } from "./components/dashboard/AdminFeeManagement";
 import { CustomerProfile } from "./components/dashboard/CustomerProfile";
 import { CustomerHistory } from "./components/dashboard/CustomerHistory";
+import { VehicleManagement } from "./components/dashboard/VehicleManagement";
+import { CustomerManagement } from "./components/dashboard/CustomerManagement";
+import { DurationManagement } from "./components/dashboard/DurationManagement";
 
 const queryClient = new QueryClient();
 
@@ -29,10 +32,10 @@ const App = () => (
           <Route path="/signup" element={<SignUp />} />
           
           {/* Customer Routes */}
-          <Route path="/dashboard" element={
+          <Route path="/dashboard/*" element={
             <div className="flex min-h-screen bg-background">
               <CustomerSidebar />
-              <div className="flex-1 overflow-auto">
+              <div className="flex-1 p-8 overflow-auto">
                 <Routes>
                   <Route index element={<Dashboard />} />
                   <Route path="profile" element={<CustomerProfile />} />
@@ -45,14 +48,17 @@ const App = () => (
           } />
 
           {/* Admin Routes */}
-          <Route path="/admin" element={
+          <Route path="/admin/*" element={
             <div className="flex min-h-screen bg-background">
               <AdminSidebar />
-              <div className="flex-1 overflow-auto">
+              <div className="flex-1 p-8 overflow-auto">
                 <Routes>
                   <Route index element={<AdminDashboard />} />
                   <Route path="parking" element={<ParkingGrid isAdmin={true} />} />
                   <Route path="fees" element={<AdminFeeManagement />} />
+                  <Route path="customers" element={<CustomerManagement />} />
+                  <Route path="vehicles" element={<VehicleManagement />} />
+                  <Route path="duration" element={<DurationManagement />} />
                   <Route path="*" element={<Navigate to="/admin" replace />} />
                 </Routes>
               </div>
