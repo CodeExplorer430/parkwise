@@ -17,15 +17,15 @@ export const CustomerStats = () => {
         <CardTitle>Customer Distribution</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="h-[200px] flex items-center justify-center">
+        <div className="h-[300px] w-full flex items-center justify-center">
           <ChartContainer config={{}}>
-            <PieChart width={200} height={200}>
+            <PieChart width={300} height={300}>
               <Pie
                 data={mockData}
                 cx="50%"
                 cy="50%"
                 labelLine={false}
-                outerRadius={80}
+                outerRadius={120}
                 fill="#8884d8"
                 dataKey="value"
               >

@@ -18,7 +18,7 @@ export const UsageStats = () => {
         <CardTitle>Hourly Usage</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="h-[200px]">
+        <div className="h-[300px] w-full">
           <ChartContainer
             config={{
               usage: {
@@ -29,7 +29,7 @@ export const UsageStats = () => {
               },
             }}
           >
-            <BarChart data={mockData}>
+            <BarChart data={mockData} width={800} height={300} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
               <XAxis dataKey="hour" />
               <YAxis />
               <ChartTooltip />
