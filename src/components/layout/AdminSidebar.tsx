@@ -19,7 +19,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 
 const menuItems = [
   {
@@ -66,11 +66,12 @@ const menuItems = [
 
 export function AdminSidebar() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   return (
     <SidebarProvider defaultOpen={true}>
       <div className="min-h-screen flex w-full">
-        <Sidebar>
+        <Sidebar className="hidden md:block">
           <SidebarContent>
             <SidebarGroup>
               <SidebarGroupLabel>Admin Dashboard</SidebarGroupLabel>
@@ -80,7 +81,7 @@ export function AdminSidebar() {
                     <SidebarMenuItem key={item.title}>
                       <SidebarMenuButton
                         onClick={() => navigate(item.path)}
-                        tooltip={item.title}
+                        className={location.pathname === item.path ? "bg-accent" : ""}
                       >
                         <item.icon className="h-4 w-4" />
                         <span>{item.title}</span>

@@ -18,13 +18,13 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 
 const menuItems = [
   {
     title: "Profile",
     icon: User,
-    path: "/dashboard",
+    path: "/dashboard/profile",
   },
   {
     title: "My Vehicles",
@@ -60,11 +60,12 @@ const menuItems = [
 
 export function CustomerSidebar() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   return (
     <SidebarProvider defaultOpen={true}>
       <div className="min-h-screen flex w-full">
-        <Sidebar>
+        <Sidebar className="hidden md:block">
           <SidebarContent>
             <SidebarGroup>
               <SidebarGroupLabel>Customer Dashboard</SidebarGroupLabel>
@@ -74,7 +75,7 @@ export function CustomerSidebar() {
                     <SidebarMenuItem key={item.title}>
                       <SidebarMenuButton
                         onClick={() => navigate(item.path)}
-                        tooltip={item.title}
+                        className={location.pathname === item.path ? "bg-accent" : ""}
                       >
                         <item.icon className="h-4 w-4" />
                         <span>{item.title}</span>
