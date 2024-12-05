@@ -12,29 +12,20 @@ const COLORS = ["#0088FE", "#00C49F", "#FFBB28"];
 
 export const CustomerStats = () => {
   return (
-    <Card>
+    <Card className="col-span-4">
       <CardHeader>
         <CardTitle>Customer Distribution</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="h-[300px] w-full flex items-center justify-center">
-          <ChartContainer
-            config={{
-              value: {
-                theme: {
-                  light: "hsl(var(--primary))",
-                  dark: "hsl(var(--primary))",
-                },
-              },
-            }}
-          >
-            <PieChart width={280} height={280}>
+          <ChartContainer config={{}}>
+            <PieChart width={300} height={300}>
               <Pie
                 data={mockData}
-                cx={140}
-                cy={140}
+                cx="50%"
+                cy="50%"
                 labelLine={false}
-                outerRadius={100}
+                outerRadius={120}
                 fill="#8884d8"
                 dataKey="value"
               >
