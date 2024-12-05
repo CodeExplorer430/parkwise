@@ -18,7 +18,16 @@ export const CustomerStats = () => {
       </CardHeader>
       <CardContent>
         <div className="h-[300px] w-full flex items-center justify-center">
-          <ChartContainer>
+          <ChartContainer
+            config={{
+              value: {
+                theme: {
+                  light: "hsl(var(--primary))",
+                  dark: "hsl(var(--primary))",
+                },
+              },
+            }}
+          >
             <PieChart width={280} height={280}>
               <Pie
                 data={mockData}
