@@ -26,22 +26,22 @@ const App = () => (
           <Route
             path="/dashboard/*"
             element={
-              <div className="flex">
+              <div className="flex min-h-screen bg-background">
                 <CustomerSidebar />
-                <main className="flex-1 p-6">
+                <div className="flex-1">
                   <Dashboard />
-                </main>
+                </div>
               </div>
             }
           />
           <Route
             path="/admin/*"
             element={
-              <div className="flex">
+              <div className="flex min-h-screen bg-background">
                 <AdminSidebar />
-                <main className="flex-1 p-6">
+                <div className="flex-1">
                   <AdminDashboard />
-                </main>
+                </div>
               </div>
             }
           />
