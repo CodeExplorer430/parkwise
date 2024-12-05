@@ -1,7 +1,4 @@
-import { ParkingGrid } from "@/components/dashboard/ParkingGrid";
-import { TypesManagement } from "@/components/dashboard/TypesManagement";
 import { ParkingMetrics } from "@/components/dashboard/ParkingMetrics";
-import { AdminFeeManagement } from "@/components/dashboard/AdminFeeManagement";
 import { RevenueChart } from "@/components/dashboard/RevenueChart";
 import { UsageStats } from "@/components/dashboard/UsageStats";
 import { CustomerStats } from "@/components/dashboard/CustomerStats";
@@ -12,31 +9,28 @@ const AdminDashboard = () => {
       <header className="bg-white shadow">
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
           <h1 className="text-3xl font-bold tracking-tight text-gray-900">
-            Admin Dashboard
+            Analytics Overview
           </h1>
         </div>
       </header>
       <main>
-        <div className="mx-auto max-w-7xl py-6 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl py-6">
           <div className="px-4 py-6 sm:px-0">
             <div className="mb-6">
               <ParkingMetrics />
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-8 gap-6 mb-6">
-              <RevenueChart />
-              <UsageStats />
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-8 gap-6 mb-6">
-              <CustomerStats />
-              <div className="col-span-4">
-                <AdminFeeManagement />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+              <div className="bg-white p-6 rounded-lg shadow">
+                <RevenueChart />
+              </div>
+              <div className="bg-white p-6 rounded-lg shadow">
+                <UsageStats />
               </div>
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-              <TypesManagement />
-            </div>
-            <div className="mb-6">
-              <ParkingGrid isAdmin={true} />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-white p-6 rounded-lg shadow">
+                <CustomerStats />
+              </div>
             </div>
           </div>
         </div>

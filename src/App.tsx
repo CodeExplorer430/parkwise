@@ -8,7 +8,8 @@ import Login from "./pages/Login";
 import SignUp from "./pages/SignUp";
 import Dashboard from "./pages/Dashboard";
 import AdminDashboard from "./pages/AdminDashboard";
-import { Navbar } from "./components/layout/Navbar";
+import { AdminSidebar } from "./components/layout/AdminSidebar";
+import { CustomerSidebar } from "./components/layout/CustomerSidebar";
 
 const queryClient = new QueryClient();
 
@@ -23,25 +24,25 @@ const App = () => (
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<SignUp />} />
           <Route
-            path="/dashboard"
+            path="/dashboard/*"
             element={
-              <>
-                <Navbar />
-                <div className="pt-16">
+              <div className="flex">
+                <CustomerSidebar />
+                <main className="flex-1 p-6">
                   <Dashboard />
-                </div>
-              </>
+                </main>
+              </div>
             }
           />
           <Route
-            path="/admin"
+            path="/admin/*"
             element={
-              <>
-                <Navbar />
-                <div className="pt-16">
+              <div className="flex">
+                <AdminSidebar />
+                <main className="flex-1 p-6">
                   <AdminDashboard />
-                </div>
-              </>
+                </main>
+              </div>
             }
           />
         </Routes>
