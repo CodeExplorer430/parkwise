@@ -9,7 +9,129 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      [_ in never]: never
+      fee_structures: {
+        Row: {
+          base_rate: number
+          hourly_rate: number
+          id: number
+          max_daily: number
+          vehicle_type: string
+        }
+        Insert: {
+          base_rate: number
+          hourly_rate: number
+          id?: number
+          max_daily: number
+          vehicle_type: string
+        }
+        Update: {
+          base_rate?: number
+          hourly_rate?: number
+          id?: number
+          max_daily?: number
+          vehicle_type?: string
+        }
+        Relationships: []
+      }
+      parking_types: {
+        Row: {
+          available_for: string[]
+          description: string
+          id: string
+          multiplier: number
+          name: string
+        }
+        Insert: {
+          available_for: string[]
+          description: string
+          id: string
+          multiplier: number
+          name: string
+        }
+        Update: {
+          available_for?: string[]
+          description?: string
+          id?: string
+          multiplier?: number
+          name?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string | null
+          full_name: string
+          id: string
+          role: Database["public"]["Enums"]["user_role"]
+        }
+        Insert: {
+          created_at?: string | null
+          full_name: string
+          id: string
+          role?: Database["public"]["Enums"]["user_role"]
+        }
+        Update: {
+          created_at?: string | null
+          full_name?: string
+          id?: string
+          role?: Database["public"]["Enums"]["user_role"]
+        }
+        Relationships: []
+      }
+      vehicle_types: {
+        Row: {
+          base_rate: number
+          id: string
+          max_height: number | null
+          max_length: number | null
+          name: string
+        }
+        Insert: {
+          base_rate: number
+          id: string
+          max_height?: number | null
+          max_length?: number | null
+          name: string
+        }
+        Update: {
+          base_rate?: number
+          id?: string
+          max_height?: number | null
+          max_length?: number | null
+          name?: string
+        }
+        Relationships: []
+      }
+      vehicles: {
+        Row: {
+          color: string | null
+          created_at: string | null
+          id: number
+          model: string
+          plate_number: string
+          type: Database["public"]["Enums"]["vehicle_type"]
+          user_id: string
+        }
+        Insert: {
+          color?: string | null
+          created_at?: string | null
+          id?: number
+          model: string
+          plate_number: string
+          type: Database["public"]["Enums"]["vehicle_type"]
+          user_id: string
+        }
+        Update: {
+          color?: string | null
+          created_at?: string | null
+          id?: number
+          model?: string
+          plate_number?: string
+          type?: Database["public"]["Enums"]["vehicle_type"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -18,7 +140,8 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      user_role: "customer" | "admin"
+      vehicle_type: "car" | "motorcycle" | "e-bike" | "truck"
     }
     CompositeTypes: {
       [_ in never]: never
