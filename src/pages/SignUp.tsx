@@ -29,10 +29,17 @@ const SignUp = () => {
         <div className="text-center">
           <h2 className="text-3xl font-bold">Create an Account</h2>
           <p className="mt-2 text-gray-600">Sign up to start managing your parking</p>
+          <p className="mt-2 text-sm text-gray-500">Password must be at least 6 characters long</p>
         </div>
         <Auth
           supabaseClient={supabase}
-          appearance={{ theme: ThemeSupa }}
+          appearance={{ 
+            theme: ThemeSupa,
+            style: {
+              button: { background: 'rgb(59 130 246)', color: 'white' },
+              anchor: { color: 'rgb(59 130 246)' },
+            },
+          }}
           theme="light"
           providers={[]}
           view="sign_up"
