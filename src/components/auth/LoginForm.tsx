@@ -13,9 +13,28 @@ export const LoginForm = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  const validatePassword = (password: string) => {
+    if (password.length < 6) {
+      return "Password must be at least 6 characters long";
+    }
+    return null;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+
+    // Validate password before submission
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      toast({
+        variant: "destructive",
+        title: "Invalid password",
+        description: passwordError,
+      });
+      setIsLoading(false);
+      return;
+    }
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -24,6 +43,7 @@ export const LoginForm = () => {
       });
 
       if (error) {
+        console.error("Login error:", error);
         toast({
           variant: "destructive",
           title: "Login failed",
@@ -85,7 +105,9 @@ export const LoginForm = () => {
               onChange={(e) => setPassword(e.target.value)}
               required
               disabled={isLoading}
+              minLength={6}
             />
+            <p className="text-sm text-gray-500">Password must be at least 6 characters long</p>
           </div>
         </CardContent>
         <CardFooter className="flex flex-col space-y-4">
