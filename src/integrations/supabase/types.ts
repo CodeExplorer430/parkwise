@@ -33,6 +33,38 @@ export type Database = {
         }
         Relationships: []
       }
+      parking_slots: {
+        Row: {
+          entry_time: string | null
+          id: string
+          status: Database["public"]["Enums"]["parking_slot_status"]
+          type: Database["public"]["Enums"]["parking_slot_type"]
+          vehicle_id: number | null
+        }
+        Insert: {
+          entry_time?: string | null
+          id: string
+          status?: Database["public"]["Enums"]["parking_slot_status"]
+          type?: Database["public"]["Enums"]["parking_slot_type"]
+          vehicle_id?: number | null
+        }
+        Update: {
+          entry_time?: string | null
+          id?: string
+          status?: Database["public"]["Enums"]["parking_slot_status"]
+          type?: Database["public"]["Enums"]["parking_slot_type"]
+          vehicle_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parking_slots_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       parking_types: {
         Row: {
           available_for: string[]
@@ -140,6 +172,8 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
+      parking_slot_status: "available" | "occupied" | "reserved"
+      parking_slot_type: "regular" | "vip" | "disabled"
       user_role: "customer" | "admin"
       vehicle_type: "car" | "motorcycle" | "e-bike" | "truck"
     }
