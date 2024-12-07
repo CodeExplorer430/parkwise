@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
 
 type ParkingSlot = {
   id: string;
@@ -12,39 +15,59 @@ type ParkingSlot = {
   type: "regular" | "vip" | "disabled";
   vehicleId?: string;
   entryTime?: Date;
-  duration?: number; // in minutes
+  duration?: number;
 };
 
 type Vehicle = {
-  id: string;
-  plateNumber: string;
-  type: string;
+  id: number;
+  plate_number: string;
+  type: "car" | "motorcycle" | "e-bike" | "truck";
+  model: string;
+  color: string;
 };
 
-const mockVehicles: Vehicle[] = [
-  { id: "1", plateNumber: "ABC-123", type: "car" },
-  { id: "2", plateNumber: "XYZ-789", type: "motorcycle" },
-];
-
-const mockSlots: ParkingSlot[] = Array.from({ length: 20 }, (_, i) => ({
-  id: `slot-${i + 1}`,
-  status: Math.random() > 0.5 ? "available" : "occupied",
-  type: i < 5 ? "vip" : i < 15 ? "regular" : "disabled",
-  ...(Math.random() > 0.5 && {
-    vehicleId: "1",
-    entryTime: new Date(Date.now() - Math.random() * 86400000),
-  }),
-}));
-
 export const ParkingGrid = ({ isAdmin = false }) => {
-  const [slots, setSlots] = useState<ParkingSlot[]>(mockSlots);
+  const [slots, setSlots] = useState<ParkingSlot[]>([]);
   const [selectedVehicle, setSelectedVehicle] = useState<string>("");
+  const { toast } = useToast();
+
+  const { data: vehicles } = useQuery({
+    queryKey: ['vehicles'],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { data, error } = await supabase
+        .from('vehicles')
+        .select('*')
+        .eq('user_id', user?.id);
+      
+      if (error) throw error;
+      return data as Vehicle[];
+    },
+  });
+
+  const { data: parkingSlots, refetch: refetchSlots } = useQuery({
+    queryKey: ['parking_slots'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('parking_slots')
+        .select('*');
+      
+      if (error) throw error;
+      return data as ParkingSlot[];
+    },
+  });
+
+  useEffect(() => {
+    if (parkingSlots) {
+      setSlots(parkingSlots);
+    }
+  }, [parkingSlots]);
 
   const calculateDuration = (entryTime?: Date) => {
     if (!entryTime) return 0;
     const now = new Date();
-    const diff = now.getTime() - entryTime.getTime();
-    return Math.round(diff / (1000 * 60)); // Convert to minutes
+    const diff = now.getTime() - new Date(entryTime).getTime();
+    return Math.round(diff / (1000 * 60));
   };
 
   const calculateFee = (duration: number, type: string) => {
@@ -54,37 +77,63 @@ export const ParkingGrid = ({ isAdmin = false }) => {
     return baseRate + (hours * hourlyRate);
   };
 
-  const handleAssignSlot = (slotId: string) => {
+  const handleAssignSlot = async (slotId: string) => {
     if (!selectedVehicle) return;
 
-    setSlots(
-      slots.map((slot) =>
-        slot.id === slotId
-          ? {
-              ...slot,
-              status: "occupied",
-              vehicleId: selectedVehicle,
-              entryTime: new Date(),
-            }
-          : slot
-      )
-    );
-    setSelectedVehicle("");
+    try {
+      const { error } = await supabase
+        .from('parking_slots')
+        .update({
+          status: 'occupied',
+          vehicle_id: selectedVehicle,
+          entry_time: new Date().toISOString(),
+        })
+        .eq('id', slotId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Success!",
+        description: "Parking slot booked successfully.",
+      });
+
+      refetchSlots();
+      setSelectedVehicle("");
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to book parking slot. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleEndParking = (slotId: string) => {
-    setSlots(
-      slots.map((slot) =>
-        slot.id === slotId
-          ? {
-              ...slot,
-              status: "available",
-              vehicleId: undefined,
-              entryTime: undefined,
-            }
-          : slot
-      )
-    );
+  const handleEndParking = async (slotId: string) => {
+    try {
+      const { error } = await supabase
+        .from('parking_slots')
+        .update({
+          status: 'available',
+          vehicle_id: null,
+          entry_time: null,
+        })
+        .eq('id', slotId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Success!",
+        description: "Parking session ended successfully.",
+      });
+
+      refetchSlots();
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to end parking session. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -143,7 +192,7 @@ export const ParkingGrid = ({ isAdmin = false }) => {
                   {slot.entryTime && (
                     <>
                       <p className="text-sm">
-                        Entry Time: {slot.entryTime.toLocaleString()}
+                        Entry Time: {new Date(slot.entryTime).toLocaleString()}
                       </p>
                       <p className="text-sm">
                         Duration: {calculateDuration(slot.entryTime)} minutes
@@ -154,7 +203,7 @@ export const ParkingGrid = ({ isAdmin = false }) => {
                     </>
                   )}
                 </div>
-                {slot.status === "available" && (
+                {slot.status === "available" && vehicles && vehicles.length > 0 && (
                   <div className="space-y-4">
                     <Select
                       value={selectedVehicle}
@@ -164,9 +213,9 @@ export const ParkingGrid = ({ isAdmin = false }) => {
                         <SelectValue placeholder="Select vehicle" />
                       </SelectTrigger>
                       <SelectContent>
-                        {mockVehicles.map((vehicle) => (
-                          <SelectItem key={vehicle.id} value={vehicle.id}>
-                            {vehicle.plateNumber} ({vehicle.type})
+                        {vehicles.map((vehicle) => (
+                          <SelectItem key={vehicle.id} value={vehicle.id.toString()}>
+                            {vehicle.plate_number} ({vehicle.type})
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -176,7 +225,7 @@ export const ParkingGrid = ({ isAdmin = false }) => {
                       disabled={!selectedVehicle}
                       className="w-full"
                     >
-                      Assign Vehicle
+                      Book Parking Slot
                     </Button>
                   </div>
                 )}
