@@ -85,7 +85,7 @@ export const ParkingGrid = ({ isAdmin = false }) => {
         .from('parking_slots')
         .update({
           status: 'occupied',
-          vehicle_id: selectedVehicle,
+          vehicle_id: parseInt(selectedVehicle), // Convert string to number
           entry_time: new Date().toISOString(),
         })
         .eq('id', slotId);
