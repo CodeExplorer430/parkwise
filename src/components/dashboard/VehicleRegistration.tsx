@@ -2,134 +2,165 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
-type Vehicle = {
-  id: string;
-  plateNumber: string;
-  type: string;
-  model: string;
-  color: string;
-};
-
-const mockVehicles: Vehicle[] = [
-  {
-    id: "1",
-    plateNumber: "ABC-123",
-    type: "car",
-    model: "Toyota Camry",
-    color: "Silver",
-  },
-];
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { Car } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
 export const VehicleRegistration = () => {
-  const [vehicles, setVehicles] = useState<Vehicle[]>(mockVehicles);
-  const [newVehicle, setNewVehicle] = useState<Partial<Vehicle>>({});
-  const [isAdding, setIsAdding] = useState(false);
+  const [plateNumber, setPlateNumber] = useState("");
+  const [vehicleType, setVehicleType] = useState("");
+  const [brand, setBrand] = useState("");
+  const [model, setModel] = useState("");
+  const { toast } = useToast();
 
-  const handleAddVehicle = () => {
-    if (newVehicle.plateNumber && newVehicle.type && newVehicle.model) {
-      setVehicles([
-        ...vehicles,
-        {
-          id: Date.now().toString(),
-          plateNumber: newVehicle.plateNumber,
-          type: newVehicle.type,
-          model: newVehicle.model,
-          color: newVehicle.color || "",
-        },
-      ]);
-      setNewVehicle({});
-      setIsAdding(false);
+  const { data: vehicles, refetch } = useQuery({
+    queryKey: ['vehicles'],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { data, error } = await supabase
+        .from('vehicles')
+        .select('*')
+        .eq('user_id', user?.id);
+      
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      const { error } = await supabase
+        .from('vehicles')
+        .insert([
+          {
+            plate_number: plateNumber,
+            vehicle_type: vehicleType,
+            brand,
+            model,
+            user_id: user?.id
+          }
+        ]);
+
+      if (error) throw error;
+
+      toast({
+        title: "Success!",
+        description: "Vehicle registered successfully.",
+      });
+
+      // Reset form
+      setPlateNumber("");
+      setVehicleType("");
+      setBrand("");
+      setModel("");
+      
+      // Refresh vehicle list
+      refetch();
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to register vehicle. Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>Registered Vehicles</CardTitle>
-        <Button onClick={() => setIsAdding(!isAdding)}>
-          {isAdding ? "Cancel" : "Add Vehicle"}
-        </Button>
-      </CardHeader>
-      <CardContent>
-        {isAdding && (
-          <div className="mb-6 p-4 border rounded-lg space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="plateNumber">Plate Number</Label>
-              <Input
-                id="plateNumber"
-                value={newVehicle.plateNumber || ""}
-                onChange={(e) =>
-                  setNewVehicle({ ...newVehicle, plateNumber: e.target.value })
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="type">Vehicle Type</Label>
-              <Select
-                value={newVehicle.type}
-                onValueChange={(value) =>
-                  setNewVehicle({ ...newVehicle, type: value })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="car">Car</SelectItem>
-                  <SelectItem value="motorcycle">Motorcycle</SelectItem>
-                  <SelectItem value="truck">Truck</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="model">Model</Label>
-              <Input
-                id="model"
-                value={newVehicle.model || ""}
-                onChange={(e) =>
-                  setNewVehicle({ ...newVehicle, model: e.target.value })
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="color">Color</Label>
-              <Input
-                id="color"
-                value={newVehicle.color || ""}
-                onChange={(e) =>
-                  setNewVehicle({ ...newVehicle, color: e.target.value })
-                }
-              />
-            </div>
-            <Button onClick={handleAddVehicle} className="w-full">
-              Register Vehicle
-            </Button>
-          </div>
-        )}
-        <div className="space-y-4">
-          {vehicles.map((vehicle) => (
-            <div
-              key={vehicle.id}
-              className="p-4 border rounded-lg hover:bg-accent transition-colors"
-            >
-              <div className="flex justify-between items-start mb-2">
-                <div>
-                  <h4 className="font-semibold">{vehicle.plateNumber}</h4>
-                  <p className="text-sm text-muted-foreground">
-                    {vehicle.model} - {vehicle.color}
-                  </p>
-                </div>
-                <Button variant="outline" size="sm">
-                  View History
-                </Button>
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Car className="h-6 w-6" />
+            Register New Vehicle
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label htmlFor="plateNumber" className="text-sm font-medium">
+                  Plate Number
+                </label>
+                <Input
+                  id="plateNumber"
+                  value={plateNumber}
+                  onChange={(e) => setPlateNumber(e.target.value)}
+                  required
+                  placeholder="Enter plate number"
+                />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="vehicleType" className="text-sm font-medium">
+                  Vehicle Type
+                </label>
+                <Input
+                  id="vehicleType"
+                  value={vehicleType}
+                  onChange={(e) => setVehicleType(e.target.value)}
+                  required
+                  placeholder="e.g. Sedan, SUV, etc."
+                />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="brand" className="text-sm font-medium">
+                  Brand
+                </label>
+                <Input
+                  id="brand"
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                  required
+                  placeholder="Enter vehicle brand"
+                />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="model" className="text-sm font-medium">
+                  Model
+                </label>
+                <Input
+                  id="model"
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  required
+                  placeholder="Enter vehicle model"
+                />
               </div>
             </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+            <Button type="submit" className="w-full">
+              Register Vehicle
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {vehicles && vehicles.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Registered Vehicles</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4">
+              {vehicles.map((vehicle) => (
+                <div
+                  key={vehicle.id}
+                  className="flex items-center justify-between p-4 border rounded-lg"
+                >
+                  <div>
+                    <p className="font-medium">{vehicle.plate_number}</p>
+                    <p className="text-sm text-gray-500">
+                      {vehicle.brand} {vehicle.model} - {vehicle.vehicle_type}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
 };
