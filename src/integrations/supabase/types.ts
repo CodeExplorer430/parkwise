@@ -33,6 +33,54 @@ export type Database = {
         }
         Relationships: []
       }
+      parking_history: {
+        Row: {
+          created_at: string | null
+          entry_time: string
+          exit_time: string
+          fee: number
+          id: number
+          slot_id: string
+          user_id: string
+          vehicle_id: number
+        }
+        Insert: {
+          created_at?: string | null
+          entry_time: string
+          exit_time: string
+          fee: number
+          id?: number
+          slot_id: string
+          user_id: string
+          vehicle_id: number
+        }
+        Update: {
+          created_at?: string | null
+          entry_time?: string
+          exit_time?: string
+          fee?: number
+          id?: number
+          slot_id?: string
+          user_id?: string
+          vehicle_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parking_history_slot_id_fkey"
+            columns: ["slot_id"]
+            isOneToOne: false
+            referencedRelation: "parking_slots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parking_history_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       parking_slots: {
         Row: {
           entry_time: string | null
