@@ -10,6 +10,7 @@ import Login from "./pages/Login";
 import SignUp from "./pages/SignUp";
 import Dashboard from "./pages/Dashboard";
 import AdminDashboard from "./pages/AdminDashboard";
+import ProfileSettings from "./pages/ProfileSettings";
 import { Navbar } from "./components/layout/Navbar";
 
 const queryClient = new QueryClient();
@@ -89,6 +90,17 @@ const App = () => (
                 <Navbar />
                 <div className="pt-16">
                   <AdminDashboard />
+                </div>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Navbar />
+                <div className="pt-16">
+                  <ProfileSettings />
                 </div>
               </ProtectedRoute>
             }
