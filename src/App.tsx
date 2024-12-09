@@ -12,6 +12,7 @@ import Dashboard from "./pages/Dashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import ProfileSettings from "./pages/ProfileSettings";
 import { Navbar } from "./components/layout/Navbar";
+import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient();
 
@@ -48,7 +49,11 @@ const ProtectedRoute = ({ children, adminOnly = false }: { children: React.React
   }, []);
 
   if (loading) {
-    return <div>Loading...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   if (!session) {
@@ -57,6 +62,11 @@ const ProtectedRoute = ({ children, adminOnly = false }: { children: React.React
 
   if (adminOnly && userRole !== 'admin') {
     return <Navigate to="/dashboard" />;
+  }
+
+  // Redirect admin to admin dashboard from customer dashboard
+  if (!adminOnly && userRole === 'admin' && window.location.pathname === '/dashboard') {
+    return <Navigate to="/admin" />;
   }
 
   return <>{children}</>;
