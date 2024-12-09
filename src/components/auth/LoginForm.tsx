@@ -85,76 +85,75 @@ export const LoginForm = () => {
   };
 
   return (
-    <Card className="w-full max-w-md mx-auto shadow-lg">
-      <CardHeader className="space-y-2 text-center">
-        <CardTitle className="text-3xl font-bold">Welcome back</CardTitle>
-        <CardDescription className="text-lg">
-          Sign in to manage your parking
-        </CardDescription>
-      </CardHeader>
-      <form onSubmit={handleSubmit}>
-        <CardContent className="space-y-6">
-          <div className="space-y-2">
-            <label htmlFor="email" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-              Email
-            </label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="Enter your email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
+    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <Card className="w-full max-w-md mx-auto shadow-lg bg-white p-8">
+        <CardHeader className="space-y-2 text-center pb-8">
+          <CardTitle className="text-4xl font-bold tracking-tight">Welcome Back</CardTitle>
+          <CardDescription className="text-lg text-gray-600">
+            Sign in to manage your parking
+          </CardDescription>
+        </CardHeader>
+        <form onSubmit={handleSubmit}>
+          <CardContent className="space-y-6">
+            <div className="space-y-2">
+              <label htmlFor="email" className="text-base text-gray-600">
+                Email address
+              </label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="Your email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                disabled={isLoading}
+                className="h-12 text-base"
+              />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="password" className="text-base text-gray-600">
+                Your Password
+              </label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="Your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                disabled={isLoading}
+                className="h-12 text-base"
+                minLength={6}
+              />
+            </div>
+          </CardContent>
+          <CardFooter className="flex flex-col space-y-4 pt-6">
+            <Button 
+              type="submit" 
+              className="w-full h-12 text-base font-medium bg-emerald-500 hover:bg-emerald-600" 
               disabled={isLoading}
-              className="h-11"
-            />
-          </div>
-          <div className="space-y-2">
-            <label htmlFor="password" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-              Password
-            </label>
-            <Input
-              id="password"
-              type="password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              disabled={isLoading}
-              className="h-11"
-              minLength={6}
-            />
-            <p className="text-sm text-muted-foreground">
-              Password must be at least 6 characters long
-            </p>
-          </div>
-        </CardContent>
-        <CardFooter className="flex flex-col space-y-4">
-          <Button 
-            type="submit" 
-            className="w-full h-11 text-base font-medium" 
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Signing in...
-              </>
-            ) : (
-              "Sign In"
-            )}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="w-full h-11 text-base font-medium"
-            onClick={() => navigate("/signup")}
-            disabled={isLoading}
-          >
-            Don't have an account? Sign up
-          </Button>
-        </CardFooter>
-      </form>
-    </Card>
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                "Sign in"
+              )}
+            </Button>
+            <div className="text-center space-y-4">
+              <button
+                type="button"
+                onClick={() => navigate("/signup")}
+                className="text-gray-500 hover:text-gray-700 text-base"
+              >
+                Don't have an account? Sign up
+              </button>
+            </div>
+          </CardFooter>
+        </form>
+      </Card>
+    </div>
   );
 };
