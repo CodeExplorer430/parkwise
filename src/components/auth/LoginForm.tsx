@@ -89,7 +89,7 @@ export const LoginForm = () => {
       <CardHeader className="space-y-2 text-center">
         <CardTitle className="text-3xl font-bold">Welcome back</CardTitle>
         <CardDescription className="text-lg">
-          Sign in to your account to continue
+          Sign in to manage your parking
         </CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
