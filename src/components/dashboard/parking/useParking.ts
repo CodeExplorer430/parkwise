@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,7 +8,7 @@ export const useParking = (isAdmin: boolean) => {
   const [selectedVehicle, setSelectedVehicle] = useState<string>("");
   const { toast } = useToast();
 
-  const { data: vehicles } = useQuery({
+  const { data: vehicles, isLoading: loadingVehicles } = useQuery({
     queryKey: ['vehicles'],
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -22,17 +22,40 @@ export const useParking = (isAdmin: boolean) => {
     },
   });
 
-  const { data: parkingSlots, refetch: refetchSlots } = useQuery({
+  const { data: parkingSlots, isLoading: loadingSlots, refetch: refetchSlots } = useQuery({
     queryKey: ['parking_slots'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('parking_slots')
-        .select('*');
+        .select('*')
+        .order('id');
       
       if (error) throw error;
       return data as ParkingSlot[];
     },
   });
+
+  // Set up real-time subscription
+  useEffect(() => {
+    const channel = supabase
+      .channel('parking_changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'parking_slots',
+        },
+        () => {
+          refetchSlots();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [refetchSlots]);
 
   const calculateDuration = (entryTime?: Date) => {
     if (!entryTime) return 0;
@@ -56,7 +79,7 @@ export const useParking = (isAdmin: boolean) => {
         .from('parking_slots')
         .update({
           status: 'occupied',
-          vehicle_id: parseInt(selectedVehicle), // Convert string to number
+          vehicle_id: parseInt(selectedVehicle),
           entry_time: new Date().toISOString(),
         })
         .eq('id', slotId);
@@ -68,9 +91,9 @@ export const useParking = (isAdmin: boolean) => {
         description: "Parking slot booked successfully.",
       });
 
-      refetchSlots();
       setSelectedVehicle("");
     } catch (error) {
+      console.error('Error assigning slot:', error);
       toast({
         title: "Error",
         description: "Failed to book parking slot. Please try again.",
@@ -96,9 +119,8 @@ export const useParking = (isAdmin: boolean) => {
         title: "Success!",
         description: "Parking session ended successfully.",
       });
-
-      refetchSlots();
     } catch (error) {
+      console.error('Error ending parking:', error);
       toast({
         title: "Error",
         description: "Failed to end parking session. Please try again.",
@@ -116,5 +138,6 @@ export const useParking = (isAdmin: boolean) => {
     calculateFee,
     handleAssignSlot,
     handleEndParking,
+    isLoading: loadingVehicles || loadingSlots,
   };
 };
