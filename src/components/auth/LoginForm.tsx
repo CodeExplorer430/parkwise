@@ -88,7 +88,7 @@ export const LoginForm = () => {
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <Card className="w-full max-w-md mx-auto shadow-lg bg-white p-8">
         <CardHeader className="space-y-2 text-center pb-8">
-          <CardTitle className="text-4xl font-bold tracking-tight">Welcome Back</CardTitle>
+          <CardTitle className="text-4xl font-bold">Welcome Back</CardTitle>
           <CardDescription className="text-lg text-gray-600">
             Sign in to manage your parking
           </CardDescription>
@@ -96,13 +96,13 @@ export const LoginForm = () => {
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-6">
             <div className="space-y-2">
-              <label htmlFor="email" className="text-base text-gray-600">
-                Email address
+              <label htmlFor="email" className="text-base font-medium text-gray-700">
+                Email
               </label>
               <Input
                 id="email"
                 type="email"
-                placeholder="Your email address"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -111,13 +111,13 @@ export const LoginForm = () => {
               />
             </div>
             <div className="space-y-2">
-              <label htmlFor="password" className="text-base text-gray-600">
-                Your Password
+              <label htmlFor="password" className="text-base font-medium text-gray-700">
+                Password
               </label>
               <Input
                 id="password"
                 type="password"
-                placeholder="Your password"
+                placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -130,7 +130,7 @@ export const LoginForm = () => {
           <CardFooter className="flex flex-col space-y-4 pt-6">
             <Button 
               type="submit" 
-              className="w-full h-12 text-base font-medium bg-emerald-500 hover:bg-emerald-600" 
+              className="w-full h-12 text-base font-medium bg-[#1a1f2c] hover:bg-[#1a1f2c]/90" 
               disabled={isLoading}
             >
               {isLoading ? (
@@ -146,7 +146,7 @@ export const LoginForm = () => {
               <button
                 type="button"
                 onClick={() => navigate("/signup")}
-                className="text-gray-500 hover:text-gray-700 text-base"
+                className="text-gray-600 hover:text-gray-900 text-base"
               >
                 Don't have an account? Sign up
               </button>
