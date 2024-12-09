@@ -5,25 +5,8 @@ import { AdminFeeManagement } from "@/components/dashboard/AdminFeeManagement";
 import { RevenueChart } from "@/components/dashboard/RevenueChart";
 import { UsageStats } from "@/components/dashboard/UsageStats";
 import { CustomerStats } from "@/components/dashboard/CustomerStats";
-import { useEffect, useState } from "react";
 
 const AdminDashboard = () => {
-  const [chartWidth, setChartWidth] = useState(800);
-
-  useEffect(() => {
-    const updateChartWidth = () => {
-      const container = document.querySelector('.chart-container');
-      if (container) {
-        setChartWidth(container.clientWidth - 50); // Subtract padding
-      }
-    };
-
-    updateChartWidth();
-    window.addEventListener('resize', updateChartWidth);
-
-    return () => window.removeEventListener('resize', updateChartWidth);
-  }, []);
-
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-white shadow">
@@ -40,11 +23,11 @@ const AdminDashboard = () => {
               <ParkingMetrics />
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-8 gap-6 mb-6">
-              <div className="lg:col-span-4 chart-container">
-                <RevenueChart width={chartWidth} />
+              <div className="lg:col-span-4">
+                <RevenueChart />
               </div>
-              <div className="lg:col-span-4 chart-container">
-                <UsageStats width={chartWidth} />
+              <div className="lg:col-span-4">
+                <UsageStats />
               </div>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-8 gap-6 mb-6">

@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
-import { Bar, BarChart, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,7 +45,7 @@ export const UsageStats = () => {
         </CardHeader>
         <CardContent>
           <div className="h-[300px] w-full flex items-center justify-center">
-            <Skeleton className="h-[250px] w-[700px]" />
+            <Skeleton className="h-[250px] w-full" />
           </div>
         </CardContent>
       </Card>
@@ -59,23 +59,14 @@ export const UsageStats = () => {
       </CardHeader>
       <CardContent>
         <div className="h-[300px] w-full">
-          <ChartContainer
-            config={{
-              usage: {
-                theme: {
-                  light: "hsl(var(--primary))",
-                  dark: "hsl(var(--primary))",
-                },
-              },
-            }}
-          >
-            <BarChart data={usageData} width={800} height={300} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={usageData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
               <XAxis dataKey="hour" />
               <YAxis />
               <ChartTooltip />
               <Bar dataKey="usage" fill="currentColor" />
             </BarChart>
-          </ChartContainer>
+          </ResponsiveContainer>
         </div>
       </CardContent>
     </Card>

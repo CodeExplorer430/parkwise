@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
-import { Line, LineChart, XAxis, YAxis } from "recharts";
+import { Line, LineChart, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,7 +46,7 @@ export const RevenueChart = () => {
         </CardHeader>
         <CardContent>
           <div className="h-[300px] w-full flex items-center justify-center">
-            <Skeleton className="h-[250px] w-[700px]" />
+            <Skeleton className="h-[250px] w-full" />
           </div>
         </CardContent>
       </Card>
@@ -60,17 +60,8 @@ export const RevenueChart = () => {
       </CardHeader>
       <CardContent>
         <div className="h-[300px] w-full">
-          <ChartContainer
-            config={{
-              revenue: {
-                theme: {
-                  light: "hsl(var(--primary))",
-                  dark: "hsl(var(--primary))",
-                },
-              },
-            }}
-          >
-            <LineChart data={revenueData} width={800} height={300} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+          <ResponsiveContainer width="100%" height={300}>
+            <LineChart data={revenueData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
               <XAxis dataKey="date" />
               <YAxis />
               <ChartTooltip />
@@ -81,7 +72,7 @@ export const RevenueChart = () => {
                 activeDot={{ r: 8 }}
               />
             </LineChart>
-          </ChartContainer>
+          </ResponsiveContainer>
         </div>
       </CardContent>
     </Card>
