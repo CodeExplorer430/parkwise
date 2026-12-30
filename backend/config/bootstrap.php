@@ -1,0 +1,130 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/db.php';
+
+/**
+ * Initializes JSON API response headers, strict CORS, and secure PHP session.
+ */
+function bootstrapApi(array $allowedMethods = ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']): void
+{
+    error_reporting(E_ALL);
+    ini_set('display_errors', '0');
+
+    header('Content-Type: application/json; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
+
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    $configuredOrigin = getenv('PARKWISE_CORS_ORIGIN') ?: '';
+    $allowedOrigins = array_filter([
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'http://localhost:4173',
+        'http://localhost',
+        'http://127.0.0.1',
+        $configuredOrigin,
+    ]);
+
+    if ($origin !== '' && in_array($origin, $allowedOrigins, true)) {
+        header('Access-Control-Allow-Origin: ' . $origin);
+        header('Access-Control-Allow-Credentials: true');
+        header('Vary: Origin');
+    }
+
+    header('Access-Control-Allow-Methods: ' . implode(', ', $allowedMethods));
+    header('Access-Control-Allow-Headers: Content-Type, Accept');
+
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
+        http_response_code(204);
+        exit;
+    }
+
+    if (session_status() === PHP_SESSION_NONE) {
+        $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path' => '/',
+            'secure' => $isHttps,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+        session_name('PARKWISE_SESSID');
+        session_start();
+    }
+}
+
+function jsonResponse(array $payload, int $status = 200): never
+{
+    http_response_code($status);
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function jsonError(string $message, int $status = 400, string $code = 'BAD_REQUEST', array $details = []): never
+{
+    $payload = [
+        'error' => $message,
+        'code' => $code,
+    ];
+    if ($details !== []) {
+        $payload['details'] = $details;
+    }
+    jsonResponse($payload, $status);
+}
+
+function readJsonBody(): array
+{
+    $raw = file_get_contents('php://input');
+    if ($raw === false || trim($raw) === '') {
+        return [];
+    }
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) {
+        jsonError('Request body must be valid JSON.', 400, 'INVALID_JSON');
+    }
+    return $decoded;
+}
+
+function getCurrentUser(): ?array
+{
+    $user = $_SESSION['user'] ?? null;
+    return is_array($user) ? $user : null;
+}
+
+function requireAuth(): array
+{
+    $user = getCurrentUser();
+    if ($user === null) {
+        jsonError('Authentication required. Please sign in first.', 401, 'UNAUTHORIZED');
+    }
+    return $user;
+}
+
+function requireRole(array $allowedRoles): array
+{
+    $user = requireAuth();
+    $role = (string) ($user['role'] ?? '');
+    if (!in_array($role, $allowedRoles, true)) {
+        jsonError('You do not have permission to perform this action.', 403, 'FORBIDDEN');
+    }
+    return $user;
+}
+
+function formatUserPayload(array $row): array
+{
+    return [
+        'id' => (int) $row['id'],
+        'fullName' => (string) $row['full_name'],
+        'username' => (string) $row['username'],
+        'email' => (string) $row['email'],
+        'role' => (string) $row['role'],
+        'phone' => (string) ($row['phone'] ?? ''),
+        'departmentOrCourse' => (string) ($row['department_or_course'] ?? ''),
+        'address' => (string) ($row['address'] ?? ''),
+    ];
+}
+
+function nowTimestamp(): string
+{
+    return date('Y-m-d H:i:s');
+}

@@ -1,0 +1,8 @@
+# Protect config and test files when hosted under Apache / XAMPP htdocs
+<IfModule mod_authz_core.c>
+  <FilesMatch "^(db\.php|db\.local\.php|bootstrap\.php)$">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+
+Options -Indexes
