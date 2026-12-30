@@ -1,5 +1,10 @@
-/* ParkWise BCP Offline Service Worker — Shell Cache + Network-First API Fallback */
-const CACHE_NAME = "parkwise-bcp-v3";
+/* ParkWise BCP Offline Service Worker — Shell Cache + Non-PII Public API Fallback Only */
+const CACHE_NAME = "parkwise-bcp-v4";
+const PUBLIC_API_ALLOWLIST = new Set([
+  "/api/types.php",
+  "/api/fees.php",
+  "/api/health.php",
+]);
 const SHELL_ASSETS = [
   "/",
   "/manifest.webmanifest",
@@ -23,6 +28,22 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "PURGE_API_CACHE") {
+    event.waitUntil(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.keys().then((reqs) =>
+          Promise.all(
+            reqs
+              .filter((r) => new URL(r.url).pathname.startsWith("/api/"))
+              .map((r) => cache.delete(r))
+          )
+        )
+      )
+    );
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") {
@@ -31,6 +52,10 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.pathname.startsWith("/api/")) {
+    // NEVER cache authenticated or PII endpoints (/api/auth/*, /api/customers.php, /api/sessions.php)
+    if (!PUBLIC_API_ALLOWLIST.has(url.pathname)) {
+      return;
+    }
     event.respondWith(
       fetch(request)
         .then((res) => {

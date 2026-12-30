@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Loader2 } from "lucide-react";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { AccessibilityProvider } from "@/lib/accessibility";
 import Index from "@/pages/Index";
@@ -30,12 +30,17 @@ const ProtectedRoute = ({
   children: ReactNode;
   allowedRoles?: UserRole[];
 }) => {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, isWakingServer } = useAuth();
 
   if (isLoading) {
     return (
-      <div className="h-dvh flex items-center justify-center bg-background text-muted-foreground text-sm">
-        Loading BCP ParkWise workspace...
+      <div className="h-dvh flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground text-sm px-4 text-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
+        <p className="font-medium text-foreground">
+          {isWakingServer
+            ? "Waking BCP ParkWise cloud server (free-tier cold start, ~15–25s)..."
+            : "Loading BCP ParkWise workspace..."}
+        </p>
       </div>
     );
   }
@@ -57,7 +62,6 @@ const App = () => (
       <AuthProvider>
         <TooltipProvider>
           <Toaster />
-          <Sonner />
           <BrowserRouter>
             <Routes>
               <Route path="/" element={<Index />} />

@@ -6,6 +6,7 @@ import type { AuthUser } from "@/types/parking";
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
+  isWakingServer: boolean;
   login: (identifier: string, password: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -14,17 +15,27 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+function purgeServiceWorkerApiCache(): void {
+  if (typeof navigator !== "undefined" && navigator.serviceWorker?.controller) {
+    navigator.serviceWorker.controller.postMessage({ type: "PURGE_API_CACHE" });
+  }
+}
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isWakingServer, setIsWakingServer] = useState(false);
 
   const refreshUser = useCallback(async () => {
+    const wakeTimer = window.setTimeout(() => setIsWakingServer(true), 3000);
     try {
       const data = await authApi.me();
       setUser(data.user);
     } catch {
       setUser(null);
     } finally {
+      window.clearTimeout(wakeTimer);
+      setIsWakingServer(false);
       setIsLoading(false);
     }
   }, []);
@@ -43,12 +54,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       await authApi.logout();
     } finally {
+      purgeServiceWorkerApiCache();
       setUser(null);
     }
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, refreshUser, setUser }}>
+    <AuthContext.Provider
+      value={{ user, isLoading, isWakingServer, login, logout, refreshUser, setUser }}
+    >
       {children}
     </AuthContext.Provider>
   );
