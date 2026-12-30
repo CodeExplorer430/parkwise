@@ -1,0 +1,13 @@
+# DDEV local development configuration for ParkWise (BCP)
+# Usage: ddev start && ddev import-db --file=database/schema.sql
+name: parkwise
+type: php
+docroot: backend
+php_version: "8.3"
+webserver_type: apache-fpm
+database:
+  type: mariadb
+  version: "11.4"
+nodejs_version: "22"
+use_dns_when_possible: true
+composer_version: "2"

@@ -1,0 +1,9 @@
+# Tasks & Traceability Matrix — Spec 002
+
+| Task ID | Description | Requirement | Write Paths | Verification | Status |
+| --- | --- | --- | --- | --- | --- |
+| `T-201` | Reconcile `origin` to `CodeExplorer430/parkwise.git`, preserve `legacy/supabase-experiment` (`69d52af`), merge `-s ours` onto `main` | REQ-205 | Git config & branches | `git merge-base --is-ancestor origin/main main` (`PASS`) | `DONE` |
+| `T-202` | Create Spec 002 package, `ADR-005`, update `AGENTS.md` & `docs/ai/context-index.md` | REQ-201..205 | `specs/002-*`, `docs/adr/ADR-005*`, `AGENTS.md`, `docs/ai/context-index.md` | Reference review (`PASS`) | `DONE` |
+| `T-203` | Add Dockerfiles, Caddyfile, Apache vhost, `.dockerignore`, `docker-compose.yml`, `docker-compose.test.yml`, `scripts/test-docker.sh`, and update `backend/tests/run.php` for real MariaDB mode | REQ-201, REQ-202 | `docker/*`, `.dockerignore`, `docker-compose*.yml`, `scripts/test-docker.sh`, `backend/tests/run.php` | `npm run test:docker` (38/38 MariaDB 11.4 + HTTP 403 check) + `docker compose build frontend` (`PASS`) | `DONE` |
+| `T-204` | Upgrade `backend/config/{db,bootstrap}.php`, add `backend/router.php`, harden `backend/.htaccess`, add `.ddev/config.yaml`, `.editorconfig`, `composer.json`, `.vscode/*`, `parkwise.sublime-project`, IDE `.gitignore`, and setup docs | REQ-203, REQ-204 | `backend/*`, `.ddev/*`, `.editorconfig`, `composer.json`, `.vscode/*`, `parkwise.sublime-project`, `.gitignore`, `docs/development/*`, `README.md`, `package.json` | `npm run verify` + `npm run test:docker` (`PASS`) | `DONE` |
+| `T-205` | Execute full local + Dockerized MariaDB 11.4 Gate B1 verification, audit zero container/volume leaks, write `handoff.md` & update walkthrough | REQ-201..205 | `specs/002-*/handoff.md` | `npm run verify && npm run test:docker` + `docker ps/volume` audit (`PASS`) | `DONE` |

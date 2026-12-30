@@ -11,8 +11,8 @@ ParkWise is a full-stack campus parking management system built with **React, Ty
 This project originated as a freelance full-stack integration and UI/UX redesign for **Rodney B. Bagay** and his sophomore BSIT groupmates at **Bestlink College of the Philippines (BCP) — Millionaire's Village Campus** from **September to December 2024**, submitted as their final term project for *CCS1201/ADV02: Introduction to Human Computer Interaction*.
 
 - Their initial handover consisted of static HTML5/CSS3 pages organized into six standalone module folders without backend integration (preserved read-only in [`legacy/01-handover-html-css/`](./legacy/01-handover-html-css/)).
-- Earlier iterations (`bcp-parking-system`, `parking-system-ni-rodney`, and `parkwise-system`) have been consolidated into this single repository, with all historical snapshots preserved under [`legacy/`](./legacy/) and the hybrid prototype's Git history preserved on branch `legacy/rodney-v1`.
-- Vanilla PHP + MySQL/MariaDB was intentionally chosen over Supabase so the student team can host, configure, and demonstrate the system locally via **XAMPP Control Panel** with zero cloud reliability issues.
+- Earlier iterations (`bcp-parking-system`, `parking-system-ni-rodney`, and `parkwise-system`) have been consolidated into this single repository, with all historical snapshots preserved under [`legacy/`](./legacy/) and Git lineage preserved on branches `legacy/rodney-v1` (hybrid PHP/React v2) and `legacy/supabase-experiment` (Dec 6–9 Supabase trial).
+- Vanilla PHP + MySQL/MariaDB was intentionally chosen over Supabase so the student team can host, configure, and demonstrate the system locally via **Docker Compose**, **XAMPP Control Panel**, **WAMP**, **LAMP**, **Laragon**, **Laravel Herd**, **Laravel Sail**, or **DDEV** with zero cloud reliability issues.
 
 ---
 
@@ -34,32 +34,25 @@ This project originated as a freelance full-stack integration and UI/UX redesign
 
 ## Quick Start
 
-### Option A: XAMPP Control Panel (Windows / Linux — Recommended for BSIT Team)
+### Option A: Docker Compose (Recommended — Zero Host MySQL Required)
+
+```bash
+docker compose up --build
+```
+- Full campus app: `http://localhost:3000` (React SPA + Caddy reverse proxy to PHP 8.3 Apache + MariaDB 11.4 seeded from `database/schema.sql`)
+- Direct PHP API health check: `http://localhost:8080/api/health.php`
+- Run isolated containerized MariaDB 11.4 integration tests: `npm run test:docker`
+
+### Option B: XAMPP Control Panel (Windows / Linux — BSIT Team Standard)
 
 1. Start **Apache** and **MySQL** in the **XAMPP Control Panel**.
 2. Open **phpMyAdmin** (`http://localhost/phpmyadmin`), create or import [`database/schema.sql`](./database/schema.sql). This creates database `parkwise_bcp` with tables and demo data.
-3. By default, [`backend/config/db.php`](./backend/config/db.php) connects using standard XAMPP credentials (`127.0.0.1`, port `3306`, database `parkwise_bcp`, user `root`, empty password). If your MySQL password is set, copy `backend/config/db.local.example.php` to `backend/config/db.local.php` (gitignored) and enter your credentials.
-4. Expose the PHP backend:
-   - Either copy/symlink this repo into `xampp/htdocs/parkwise` (API reachable at `http://localhost/parkwise/backend/api`), **or** run PHP's built-in server: `npm run dev:api`.
-5. Install frontend dependencies and start Vite:
-   ```bash
-   npm install
-   npm run dev
-   ```
-   Open `http://127.0.0.1:5173`. (If using XAMPP Apache instead of `npm run dev:api`, create `.env` from `.env.example` and set `VITE_BACKEND_URL=http://localhost/parkwise/backend`.)
+3. By default, [`backend/config/db.php`](./backend/config/db.php) connects using standard XAMPP credentials (`127.0.0.1`, port `3306`, database `parkwise_bcp`, user `root`, empty password) or your root `.env` / gitignored `backend/config/db.local.php`.
+4. Expose the PHP backend via `htdocs/parkwise` or `npm run dev:api`, then run `npm install && npm run dev` (`http://127.0.0.1:5173`).
 
-### Option B: Ubuntu 24.04 LTS (Native MySQL/MariaDB + PHP CLI + Vite)
+### Option C: LAMP, WAMP, Laragon, Laravel Herd, Laravel Sail, or DDEV
 
-1. Import the database schema:
-   ```bash
-   mysql -u root -p < database/schema.sql
-   ```
-2. Copy `backend/config/db.local.example.php` → `backend/config/db.local.php` and set your local MySQL password (or export `DB_USER` / `DB_PASS`).
-3. Install dependencies and launch both PHP API (`:8000`) and Vite (`:5173`):
-   ```bash
-   npm install
-   bash scripts/dev.sh
-   ```
+See [`docs/development/local-environments.md`](./docs/development/local-environments.md) for dedicated setup guides across all 8 local runtimes, and [`docs/development/ide-setup.md`](./docs/development/ide-setup.md) for **PhpStorm, NetBeans, Eclipse PDT, CodeLite, VS Code, Sublime Text, and Notepad++**.
 
 ---
 
@@ -80,7 +73,8 @@ All seeded accounts in [`database/schema.sql`](./database/schema.sql) use synthe
 Run the single reproducible local verification gate (`scripts/verify.sh`):
 
 ```bash
-npm run verify
+npm run verify        # Local quality gate (SQLite isolated backend + frontend tests + build)
+npm run test:docker   # Real containerized MariaDB 11.4 + Apache PHP 8.3 HTTP/RBAC tests
 ```
 
 This executes in order with zero project-controlled warnings:

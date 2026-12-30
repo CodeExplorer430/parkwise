@@ -15,7 +15,8 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 
 | ID | Spec Package | State |
 | --- | --- | --- |
-| `001` | [specs/001-parkwise-bcp-consolidation/](../../specs/001-parkwise-bcp-consolidation/spec.md) | Active consolidation & BCP rebuild |
+| `001` | [specs/001-parkwise-bcp-consolidation/](../../specs/001-parkwise-bcp-consolidation/spec.md) | Verified (Gate B1) |
+| `002` | [specs/002-docker-ide-runtime-portability/](../../specs/002-docker-ide-runtime-portability/spec.md) | Active Docker, IDE & multi-runtime portability |
 
 ## Architecture Decision Records (ADRs)
 
@@ -25,6 +26,7 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 | `ADR-002` | Vanilla PHP 8+ PDO & MySQL/MariaDB Architecture | [ADR-002](../adr/ADR-002-vanilla-php-mysql-xampp-architecture.md) |
 | `ADR-003` | Session Authentication & Server-Side RBAC | [ADR-003](../adr/ADR-003-session-authentication-and-server-side-rbac.md) |
 | `ADR-004` | BCP Campus Pass Categories & Fee Calculation Model | [ADR-004](../adr/ADR-004-bcp-campus-pass-categories-and-fee-calculation.md) |
+| `ADR-005` | Dockerized MariaDB Testing & Cross-Runtime Portability | [ADR-005](../adr/ADR-005-docker-testing-and-cross-runtime-portability.md) |
 
 ## Technical Source Map
 
@@ -33,5 +35,6 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 - **Backend REST API:** `backend/api/{health,vehicles,slots,sessions,fees,types,analytics}.php` and `backend/api/auth/{login,signup,logout,me}.php`
 - **Frontend Core:** `src/types/parking.ts`, `src/lib/{api,auth,formatters}.ts(x)`
 - **Frontend UI:** `src/pages/{Index,Login,SignUp,Dashboard,AdminDashboard}.tsx`, `src/components/dashboard/*`
-- **Verification Gate:** `scripts/verify.sh`, `scripts/check-file-size.sh`, `backend/tests/run.php`, `src/lib/__tests__/formatters.test.ts`
-- **Legacy Archive (Read-Only):** `legacy/README.md` (`01-handover-html-css`, `02-bcp-php-v1`, `03-hybrid-php-v2`) + Git branch `legacy/rodney-v1`
+- **Verification Gate:** `scripts/verify.sh`, `scripts/check-file-size.sh`, `scripts/test-docker.sh`, `backend/tests/run.php`, `src/lib/__tests__/formatters.test.ts`
+- **Development Guides:** `docs/development/local-environments.md`, `docs/development/ide-setup.md`
+- **Legacy Archive (Read-Only):** `legacy/README.md` (`01-handover-html-css`, `02-bcp-php-v1`, `03-hybrid-php-v2`) + Git branches `legacy/rodney-v1` & `legacy/supabase-experiment`

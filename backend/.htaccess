@@ -1,8 +1,13 @@
-# Protect config and test files when hosted under Apache / XAMPP htdocs
+# Apache rules for LAMP, WAMP, XAMPP, Laragon, and Docker php:8.3-apache
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(config|lib|tests)(/|$) - [F,L]
+</IfModule>
+
 <IfModule mod_authz_core.c>
-  <FilesMatch "^(db\.php|db\.local\.php|bootstrap\.php)$">
+  <FilesMatch "^(db\.php|db\.local\.php|db\.local\.example\.php|bootstrap\.php|router\.php)$">
     Require all denied
   </FilesMatch>
 </IfModule>
-
-Options -Indexes

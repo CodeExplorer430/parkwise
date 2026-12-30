@@ -4,7 +4,43 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 
 /**
- * Initializes JSON API response headers, strict CORS, and secure PHP session.
+ * Validates whether an HTTP Origin belongs to a permitted local development runtime
+ * (localhost, 127.0.0.1, *.test for Herd/Laragon, *.ddev.site for DDEV, *.local for LAMP/WAMP,
+ * or explicit PARKWISE_CORS_ORIGIN).
+ */
+function isAllowedCorsOrigin(string $origin): bool
+{
+    if ($origin === '') {
+        return false;
+    }
+
+    $configured = trim((string) (getenv('PARKWISE_CORS_ORIGIN') ?: ''));
+    if ($configured !== '' && $origin === $configured) {
+        return true;
+    }
+
+    $parts = parse_url($origin);
+    if (!is_array($parts)) {
+        return false;
+    }
+
+    $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+    $host = strtolower((string) ($parts['host'] ?? ''));
+    if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
+        return false;
+    }
+
+    if ($host === 'localhost' || $host === '127.0.0.1') {
+        return true;
+    }
+
+    return str_ends_with($host, '.test')
+        || str_ends_with($host, '.ddev.site')
+        || str_ends_with($host, '.local');
+}
+
+/**
+ * Initializes JSON API response headers, strict local CORS, and secure PHP session.
  */
 function bootstrapApi(array $allowedMethods = ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']): void
 {
@@ -14,18 +50,8 @@ function bootstrapApi(array $allowedMethods = ['GET', 'POST', 'PUT', 'DELETE', '
     header('Content-Type: application/json; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
 
-    $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-    $configuredOrigin = getenv('PARKWISE_CORS_ORIGIN') ?: '';
-    $allowedOrigins = array_filter([
-        'http://localhost:5173',
-        'http://127.0.0.1:5173',
-        'http://localhost:4173',
-        'http://localhost',
-        'http://127.0.0.1',
-        $configuredOrigin,
-    ]);
-
-    if ($origin !== '' && in_array($origin, $allowedOrigins, true)) {
+    $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
+    if (isAllowedCorsOrigin($origin)) {
         header('Access-Control-Allow-Origin: ' . $origin);
         header('Access-Control-Allow-Credentials: true');
         header('Vary: Origin');
@@ -40,7 +66,8 @@ function bootstrapApi(array $allowedMethods = ['GET', 'POST', 'PUT', 'DELETE', '
     }
 
     if (session_status() === PHP_SESSION_NONE) {
-        $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',

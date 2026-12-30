@@ -7,7 +7,7 @@
 ## 1. Project Identity & Scope
 
 - **Stack:** React 18 + TypeScript + Vite 5 + Tailwind CSS + shadcn/ui (`src/`), Vanilla PHP 8+ PDO REST API (`backend/`), MySQL 8+ / MariaDB 10.4+ (`database/schema.sql`).
-- **Deployment Targets:** XAMPP Control Panel (Windows/Linux) for BCP BSIT student maintainers and Ubuntu 24.04 LTS (Apache/LAMP or `php -S` + Vite).
+- **Deployment Targets:** Docker Compose (MariaDB 11.4 + PHP 8.3 + Caddy), DDEV, XAMPP, WAMP, LAMP (Ubuntu 24.04 LTS), Laragon, Laravel Herd, and Laravel Sail.
 - **Explicit Non-Goals:** No Supabase/cloud backend lock-in, no heavy PHP frameworks (Laravel/Symfony), no Docker mandate for local XAMPP setup, no autonomous remote pushes/deployments, and do not touch sibling repos (e.g., `Rodney_SPMS`).
 - **Historical Archive:** `legacy/` holds read-only Sept–Dec 2024 snapshots (`01-handover-html-css`, `02-bcp-php-v1`, `03-hybrid-php-v2`). Branch `legacy/rodney-v1` preserves the earlier hybrid Git history (`5ff310b`). Do not edit `legacy/` during feature work.
 
@@ -47,7 +47,9 @@ Load only what the task requires in order:
 | TypeScript check | `npx tsc --noEmit` |
 | ESLint (zero warnings) | `npm run lint` |
 | Frontend unit tests (Node native) | `npm test` |
-| Backend PHP unit + HTTP integration tests | `npm run test:backend` |
+| Backend PHP unit + HTTP integration tests (SQLite) | `npm run test:backend` |
+| Containerized MariaDB 11.4 + Apache PHP 8.3 tests | `npm run test:docker` (`bash scripts/test-docker.sh`) |
+| Full Dockerized local stack (`http://localhost:3000`) | `docker compose up --build` |
 | Production frontend build | `npm run build` |
 
 ## 6. Evidence & Gate Discipline

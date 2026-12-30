@@ -16,7 +16,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 echo "Starting ParkWise PHP API server on http://127.0.0.1:${PHP_PORT}..."
-php -S "127.0.0.1:${PHP_PORT}" -t backend &
+php -S "127.0.0.1:${PHP_PORT}" -t backend backend/router.php &
 PHP_PID=$!
 
 echo "Starting ParkWise Vite frontend on http://127.0.0.1:5173..."

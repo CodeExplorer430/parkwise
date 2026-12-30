@@ -2,13 +2,89 @@
 declare(strict_types=1);
 
 /**
+ * Lightweight zero-dependency .env file loader (never overrides explicit process env vars).
+ * Supports LAMP, WAMP, XAMPP, Laragon, Laravel Herd, Laravel Sail, DDEV, and Docker.
+ */
+function loadDotEnvOnce(): array
+{
+    static $parsed = null;
+    if ($parsed !== null) {
+        return $parsed;
+    }
+
+    $parsed = [];
+    $envPath = dirname(__DIR__, 2) . '/.env';
+    if (!is_file($envPath) || !is_readable($envPath)) {
+        return $parsed;
+    }
+
+    $lines = file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    if ($lines === false) {
+        return $parsed;
+    }
+
+    foreach ($lines as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '' || str_starts_with($trimmed, '#')) {
+            continue;
+        }
+        $pos = strpos($trimmed, '=');
+        if ($pos === false) {
+            continue;
+        }
+        $key = trim(substr($trimmed, 0, $pos));
+        $val = trim(substr($trimmed, $pos + 1));
+        if ($key === '') {
+            continue;
+        }
+        if (
+            (str_starts_with($val, '"') && str_ends_with($val, '"'))
+            || (str_starts_with($val, "'") && str_ends_with($val, "'"))
+        ) {
+            $val = substr($val, 1, -1);
+        }
+        $parsed[$key] = $val;
+    }
+
+    return $parsed;
+}
+
+/**
+ * Resolves a config value across process env -> .env file -> local config -> fallback.
+ */
+function resolveDbSetting(array $envKeys, array $localConfig, string $localKey, string $default): string
+{
+    foreach ($envKeys as $key) {
+        $envVal = getenv($key);
+        if ($envVal !== false && $envVal !== '') {
+            return (string) $envVal;
+        }
+    }
+
+    $dotEnv = loadDotEnvOnce();
+    foreach ($envKeys as $key) {
+        if (array_key_exists($key, $dotEnv) && $dotEnv[$key] !== '') {
+            return (string) $dotEnv[$key];
+        }
+    }
+
+    if (array_key_exists($localKey, $localConfig)) {
+        return (string) $localConfig[$localKey];
+    }
+
+    return $default;
+}
+
+/**
  * Deterministic PDO database connection factory.
  *
  * Resolution priority:
- * 1. PARKWISE_DB_DSN env var (used by isolated automated tests, e.g., sqlite:/tmp/... or mysql:...)
- * 2. DB_HOST / DB_PORT / DB_NAME / DB_USER / DB_PASS environment variables
- * 3. Optional gitignored backend/config/db.local.php returning an associative array
- * 4. Standard XAMPP Control Panel defaults (127.0.0.1:3306, parkwise_bcp, root, "")
+ * 1. PARKWISE_DB_DSN env var (isolated automated tests)
+ * 2. Process env vars (DB_HOST / DB_PORT / DB_NAME|DB_DATABASE / DB_USER|DB_USERNAME / DB_PASS|DB_PASSWORD)
+ * 3. Root .env file (shared across frontend & backend)
+ * 4. DDEV runtime defaults (when IS_DDEV_PROJECT=true -> host=db, db=db, user=db, pass=db)
+ * 5. Optional gitignored backend/config/db.local.php
+ * 6. Standard XAMPP / WAMP / Laragon / Herd defaults (127.0.0.1:3306, parkwise_bcp, root, "")
  */
 function getDbConnection(): PDO
 {
@@ -39,14 +115,15 @@ function getDbConnection(): PDO
         return $pdo;
     }
 
+    $isDdev = getenv('IS_DDEV_PROJECT') === 'true';
     $localConfigPath = __DIR__ . '/db.local.php';
     $localConfig = is_file($localConfigPath) ? (array) require $localConfigPath : [];
 
-    $host = getenv('DB_HOST') !== false ? (string) getenv('DB_HOST') : (string) ($localConfig['host'] ?? '127.0.0.1');
-    $port = getenv('DB_PORT') !== false ? (string) getenv('DB_PORT') : (string) ($localConfig['port'] ?? '3306');
-    $dbname = getenv('DB_NAME') !== false ? (string) getenv('DB_NAME') : (string) ($localConfig['dbname'] ?? 'parkwise_bcp');
-    $username = getenv('DB_USER') !== false ? (string) getenv('DB_USER') : (string) ($localConfig['username'] ?? 'root');
-    $password = getenv('DB_PASS') !== false ? (string) getenv('DB_PASS') : (string) ($localConfig['password'] ?? '');
+    $host = resolveDbSetting(['DB_HOST'], $localConfig, 'host', $isDdev ? 'db' : '127.0.0.1');
+    $port = resolveDbSetting(['DB_PORT'], $localConfig, 'port', '3306');
+    $dbname = resolveDbSetting(['DB_NAME', 'DB_DATABASE'], $localConfig, 'dbname', $isDdev ? 'db' : 'parkwise_bcp');
+    $username = resolveDbSetting(['DB_USER', 'DB_USERNAME'], $localConfig, 'username', $isDdev ? 'db' : 'root');
+    $password = resolveDbSetting(['DB_PASS', 'DB_PASSWORD'], $localConfig, 'password', $isDdev ? 'db' : '');
 
     $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $dbname);
     $pdo = new PDO($dsn, $username, $password, $options);

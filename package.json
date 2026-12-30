@@ -6,13 +6,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:api": "php -S 127.0.0.1:8000 -t backend",
+    "dev:api": "php -S 127.0.0.1:8000 -t backend backend/router.php",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "node --test src/lib/__tests__/*.test.ts",
     "test:backend": "php backend/tests/unit_fee_calculator.php && php backend/tests/run.php",
+    "test:docker": "bash scripts/test-docker.sh",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
     "verify": "bash scripts/verify.sh",
     "preview": "vite preview"
   },

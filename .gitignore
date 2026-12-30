@@ -11,6 +11,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+vendor/
 *.local
 
 # Environment & Local Credentials (NEVER COMMIT)
@@ -27,13 +28,38 @@ backend/uploads/*
 *.sqlite3
 *.cookiejar
 
-# Editor directories and files
+# Cross-IDE & Editor Local State
+# VS Code (keep shared .vscode/extensions.json & .vscode/settings.json)
 .vscode/*
 !.vscode/extensions.json
-.idea
+!.vscode/settings.json
+# JetBrains PhpStorm
+.idea/
+*.iml
+# Apache NetBeans
+nbproject/private/
+# Eclipse PDT
+.metadata/
+.settings/
+.project
+.buildpath
+# CodeLite
+.codelite/
+*.workspace.session
+*.tags
+# Sublime Text (keep portable parkwise.sublime-project)
+*.sublime-workspace
+# Notepad++ & OS artifacts
+*.bak
+*~
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# DDEV local generated state (keep .ddev/config.yaml)
+.ddev/*
+!.ddev/config.yaml
