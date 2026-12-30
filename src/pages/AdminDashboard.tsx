@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AppShell, type AppNavItem } from "@/components/layout/AppShell";
 import { ParkingMetrics } from "@/components/dashboard/ParkingMetrics";
 import { ReportsExportPanel } from "@/components/dashboard/ReportsExportPanel";
 import { RevenueChart } from "@/components/dashboard/RevenueChart";
@@ -10,86 +11,148 @@ import { AdminFeeManagement } from "@/components/dashboard/AdminFeeManagement";
 import { TypesManagement } from "@/components/dashboard/TypesManagement";
 import { ParkingGrid } from "@/components/dashboard/ParkingGrid";
 import { GateOperations } from "@/components/dashboard/GateOperations";
+import { GateScannerDialog } from "@/components/dashboard/GateScannerDialog";
 import { CustomerHistory } from "@/components/dashboard/CustomerHistory";
 import { CustomerManagement } from "@/components/dashboard/CustomerManagement";
-import { analyticsApi } from "@/lib/api";
+import { VehicleRegistration } from "@/components/dashboard/VehicleRegistration";
+import { analyticsApi, sessionsApi, slotsApi } from "@/lib/api";
 import type { ReportPeriod } from "@/types/parking";
+import {
+  BarChart3,
+  CarFront,
+  Grid2X2,
+  History,
+  ScanLine,
+  SlidersHorizontal,
+  Users,
+} from "lucide-react";
+
+const ADMIN_VIEWS: Record<string, { title: string; subtitle: string }> = {
+  analytics: {
+    title: "Executive Analytics & Cash Reconciliation",
+    subtitle: "Daily/Weekly/Monthly collections, tender reconciliation, occupancy & tariff controls",
+  },
+  gate: {
+    title: "Main Gate Desk",
+    subtitle: "Split-pane check-in, auto bay assignment, QR/barcode scanner & exit receipts",
+  },
+  slots: {
+    title: "Live Campus Bays",
+    subtitle: "30-bay interactive map, status overrides & bay inventory administration",
+  },
+  vehicles: {
+    title: "Campus Vehicle Registry",
+    subtitle: "All registered student, faculty & VIP vehicles with scannable digital passes",
+  },
+  types: {
+    title: "Vehicle & Bay Types CRUD",
+    subtitle: "Configure allowed BCP vehicle classes, drop-off grace minutes & bay multipliers",
+  },
+  customers: {
+    title: "Users & Staff Directory",
+    subtitle: "Manage campus drivers, gate attendants, and admin accounts",
+  },
+  history: {
+    title: "Master Receipts & Session Ledger",
+    subtitle: "Audit completed transactions, manual adjustments & official receipt records",
+  },
+};
 
 const AdminDashboard = () => {
   const [period, setPeriod] = useState<ReportPeriod>("weekly");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [externalScan, setExternalScan] = useState<{ code: string; nonce: number } | null>(null);
+
+  const requestedView = searchParams.get("view") ?? "analytics";
+  const activeView = requestedView in ADMIN_VIEWS ? requestedView : "analytics";
 
   const { data: analytics } = useQuery({
     queryKey: ["analytics", period],
     queryFn: () => analyticsApi.get(period),
   });
 
+  const { data: activeSessionsData } = useQuery({
+    queryKey: ["sessions", "parked"],
+    queryFn: () => sessionsApi.list({ status: "parked" }),
+  });
+
+  const { data: slotsData } = useQuery({
+    queryKey: ["slots", "all"],
+    queryFn: () => slotsApi.list(),
+  });
+
+  const openBays = (slotsData?.slots ?? []).filter((s) => s.status === "available").length;
+  const parkedCount = activeSessionsData?.sessions.length ?? 0;
+
+  const selectView = (viewId: string) => {
+    setSearchParams({ view: viewId });
+  };
+
+  const handleScanOrLookup = (code: string) => {
+    setExternalScan({ code, nonce: Date.now() });
+    if (activeView !== "gate") {
+      setSearchParams({ view: "gate" });
+    }
+  };
+
+  const navItems: AppNavItem[] = [
+    { id: "analytics", label: "Reports & Cash", group: "Overview", icon: BarChart3 },
+    { id: "gate", label: "Gate Desk", group: "Operations", icon: ScanLine, badge: parkedCount },
+    { id: "slots", label: "Live Bays", group: "Operations", icon: Grid2X2, badge: openBays },
+    { id: "vehicles", label: "Vehicles & Passes", group: "Registry", icon: CarFront },
+    { id: "history", label: "Receipt Ledger", group: "Registry", icon: History },
+    { id: "types", label: "Types & Rates", group: "Administration", icon: SlidersHorizontal },
+    { id: "customers", label: "Users & Staff", group: "Administration", icon: Users },
+  ];
+
+  const meta = ADMIN_VIEWS[activeView] ?? ADMIN_VIEWS.analytics;
+
   return (
-    <div className="bg-background">
-      <div className="bg-card border-b border-border">
-        <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            Admin Command Console
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Bestlink College of the Philippines — Millionaire&apos;s Village Campus Parking
-            Analytics, Rates &amp; User Administration
-          </p>
+    <AppShell
+      title={meta.title}
+      subtitle={meta.subtitle}
+      navItems={navItems}
+      activeView={activeView}
+      onSelectView={selectView}
+      onOpenScanner={() => setScannerOpen(true)}
+      onQuickLookup={handleScanOrLookup}
+    >
+      {activeView === "analytics" && (
+        <div className="space-y-5">
+          <ParkingMetrics period={period} />
+          <ReportsExportPanel period={period} onPeriodChange={setPeriod} analytics={analytics} />
+          <div className="grid grid-cols-1 xl:grid-cols-8 gap-5">
+            <RevenueChart period={period} />
+            <UsageStats period={period} />
+          </div>
+          <div className="grid grid-cols-1 xl:grid-cols-8 gap-5">
+            <CustomerStats period={period} />
+            <div className="col-span-1 xl:col-span-4">
+              <AdminFeeManagement />
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
-      <main id="main-content" className="mx-auto max-w-7xl py-6 px-4 sm:px-6 lg:px-8 space-y-6">
-        <ParkingMetrics period={period} />
+      {activeView === "gate" && (
+        <GateOperations
+          externalScan={externalScan}
+          onOpenScanner={() => setScannerOpen(true)}
+        />
+      )}
+      {activeView === "slots" && <ParkingGrid isStaff={true} />}
+      {activeView === "vehicles" && <VehicleRegistration isStaff={true} />}
+      {activeView === "types" && <TypesManagement />}
+      {activeView === "customers" && <CustomerManagement />}
+      {activeView === "history" && <CustomerHistory isStaff={true} />}
 
-        <Tabs defaultValue="analytics" className="space-y-6">
-          <TabsList className="no-print flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
-            <TabsTrigger value="analytics">Reports &amp; Rates</TabsTrigger>
-            <TabsTrigger value="gate">Gate Desk</TabsTrigger>
-            <TabsTrigger value="slots">Bays</TabsTrigger>
-            <TabsTrigger value="types">Types CRUD</TabsTrigger>
-            <TabsTrigger value="customers">Users</TabsTrigger>
-            <TabsTrigger value="history">Ledger</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="analytics" className="space-y-6">
-            <ReportsExportPanel
-              period={period}
-              onPeriodChange={setPeriod}
-              analytics={analytics}
-            />
-            <div className="grid grid-cols-1 lg:grid-cols-8 gap-6">
-              <RevenueChart period={period} />
-              <UsageStats period={period} />
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-8 gap-6">
-              <CustomerStats period={period} />
-              <div className="col-span-1 lg:col-span-4">
-                <AdminFeeManagement />
-              </div>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="gate">
-            <GateOperations />
-          </TabsContent>
-
-          <TabsContent value="slots">
-            <ParkingGrid isStaff={true} />
-          </TabsContent>
-
-          <TabsContent value="types">
-            <TypesManagement />
-          </TabsContent>
-
-          <TabsContent value="customers">
-            <CustomerManagement />
-          </TabsContent>
-
-          <TabsContent value="history">
-            <CustomerHistory isStaff={true} />
-          </TabsContent>
-        </Tabs>
-      </main>
-    </div>
+      <GateScannerDialog
+        open={scannerOpen}
+        onOpenChange={setScannerOpen}
+        onScan={handleScanOrLookup}
+      />
+    </AppShell>
   );
 };
 

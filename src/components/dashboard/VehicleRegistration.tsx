@@ -26,8 +26,9 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { ApiError, sessionsApi, typesApi, vehiclesApi } from "@/lib/api";
 import { formatDuration, formatPeso, getPassCategoryLabel } from "@/lib/formatters";
+import { DigitalPassModal } from "@/components/dashboard/DigitalPassModal";
 import type { PassCategory, Vehicle } from "@/types/parking";
-import { History, Pencil, Trash2 } from "lucide-react";
+import { History, Pencil, QrCode, Trash2 } from "lucide-react";
 
 export const VehicleRegistration = ({ isStaff = false }: { isStaff?: boolean }) => {
   const queryClient = useQueryClient();
@@ -37,6 +38,7 @@ export const VehicleRegistration = ({ isStaff = false }: { isStaff?: boolean }) 
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
   const [historyTarget, setHistoryTarget] = useState<Vehicle | null>(null);
+  const [passTarget, setPassTarget] = useState<Vehicle | null>(null);
 
   const [plateNumber, setPlateNumber] = useState("");
   const [vehicleTypeId, setVehicleTypeId] = useState("motorcycle");
@@ -177,7 +179,16 @@ export const VehicleRegistration = ({ isStaff = false }: { isStaff?: boolean }) 
                   {isStaff && vehicle.ownerName ? ` • Owner: ${vehicle.ownerName}` : ""}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPassTarget(vehicle)}
+                >
+                  <QrCode className="h-4 w-4 mr-1" aria-hidden="true" />
+                  QR Pass
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
@@ -380,6 +391,7 @@ export const VehicleRegistration = ({ isStaff = false }: { isStaff?: boolean }) 
           </div>
         </DialogContent>
       </Dialog>
+      <DigitalPassModal vehicle={passTarget} onClose={() => setPassTarget(null)} />
     </Card>
   );
 };

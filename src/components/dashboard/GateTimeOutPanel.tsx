@@ -1,24 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ReceiptModal } from "@/components/dashboard/ReceiptModal";
+import { TicketModal } from "@/components/dashboard/TicketModal";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { useAccessibility } from "@/lib/accessibility";
 import { ApiError, sessionsApi } from "@/lib/api";
 import { formatDuration, formatPeso, getPassCategoryLabel } from "@/lib/formatters";
 import type { ParkingSession, PaymentMethod } from "@/types/parking";
-import { AlertTriangle, Printer, Receipt, Search } from "lucide-react";
+import { AlertTriangle, Printer, QrCode, Receipt, Search } from "lucide-react";
 
 interface GateTimeOutPanelProps {
   activeSessions: ParkingSession[];
   onSuccess: () => Promise<void>;
+  externalQuery?: { value: string; nonce: number } | null;
+  onOpenScanner?: () => void;
 }
 
-export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanelProps) => {
+export const GateTimeOutPanel = ({
+  activeSessions,
+  onSuccess,
+  externalQuery,
+  onOpenScanner,
+}: GateTimeOutPanelProps) => {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const { toast } = useToast();
@@ -33,21 +41,22 @@ export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanel
   const [isCheckingOutId, setIsCheckingOutId] = useState<number | null>(null);
   const [lastReceipt, setLastReceipt] = useState<ParkingSession | null>(null);
   const [receiptOpen, setReceiptOpen] = useState<ParkingSession | null>(null);
+  const [ticketOpen, setTicketOpen] = useState<ParkingSession | null>(null);
 
-  const handleLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!lookupQuery.trim()) {
-      setLookupResults(activeSessions);
+  const runLookup = async (raw: string) => {
+    const cleaned = raw.trim();
+    if (!cleaned) {
+      setLookupResults([]);
       return;
     }
     setIsSearching(true);
     try {
-      const res = await sessionsApi.lookup(lookupQuery.trim());
+      const res = await sessionsApi.lookup(cleaned);
       setLookupResults(res.sessions);
       if (res.sessions.length === 0) {
         toast({
           title: "No active match",
-          description: `No parked vehicle matched "${lookupQuery.trim()}".`,
+          description: `No parked vehicle matched "${cleaned}".`,
         });
       }
     } catch (error) {
@@ -59,6 +68,18 @@ export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanel
     } finally {
       setIsSearching(false);
     }
+  };
+
+  useEffect(() => {
+    if (!externalQuery?.value) return;
+    setLookupQuery(externalQuery.value);
+    void runLookup(externalQuery.value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalQuery]);
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runLookup(lookupQuery);
   };
 
   const handleTimeOut = async (session: ParkingSession) => {
@@ -84,7 +105,8 @@ export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanel
       setReceiptOpen(res.session);
       setManualAdjustment("");
       setAdjustmentReason("");
-      setLookupResults((prev) => prev.filter((item) => item.id !== session.id));
+      setLookupQuery("");
+      setLookupResults([]);
       await onSuccess();
       const msg = `Bay ${res.session.slotCode} released. Receipt ${res.session.receiptNumber}.`;
       announce(msg);
@@ -101,23 +123,27 @@ export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanel
   };
 
   const displayedActive =
-    lookupResults.length > 0 || lookupQuery.trim() !== "" ? lookupResults : activeSessions;
+    lookupQuery.trim() !== "" ? lookupResults : activeSessions;
 
   return (
-    <div className="space-y-5">
-      <form onSubmit={handleLookup} className="grid grid-cols-1 md:grid-cols-12 gap-3">
-        <div className="md:col-span-6">
+    <div className="space-y-4">
+      <form onSubmit={handleLookup} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+        <div className="sm:col-span-6">
           <Label htmlFor="timeout-lookup" className="sr-only">
             Search by Reference Number, Sticker Number, VIP Name, or Plate Number
           </Label>
           <Input
             id="timeout-lookup"
-            placeholder="Reference # (BCP-...), Sticker #, VIP Name, or Plate #"
+            className="h-11"
+            placeholder="Scan or type Ref #, Sticker #, VIP, Plate #"
             value={lookupQuery}
-            onChange={(e) => setLookupQuery(e.target.value)}
+            onChange={(e) => {
+              setLookupQuery(e.target.value);
+              if (!e.target.value.trim()) setLookupResults([]);
+            }}
           />
         </div>
-        <div className="md:col-span-3">
+        <div className="sm:col-span-3">
           <Label htmlFor="timeout-pay-method" className="sr-only">
             Payment Method
           </Label>
@@ -125,8 +151,8 @@ export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanel
             value={paymentMethod}
             onValueChange={(val) => setPaymentMethod(val as PaymentMethod)}
           >
-            <SelectTrigger id="timeout-pay-method">
-              <SelectValue placeholder="Payment Method" />
+            <SelectTrigger id="timeout-pay-method" className="h-11">
+              <SelectValue placeholder="Payment" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="cash">Cash (₱)</SelectItem>
@@ -135,19 +161,31 @@ export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanel
             </SelectContent>
           </Select>
         </div>
-        <div className="md:col-span-3">
-          <Button type="submit" disabled={isSearching} variant="secondary" className="w-full">
-            <Search className="w-4 h-4 mr-1.5" aria-hidden="true" />
-            {isSearching ? "Searching..." : "Lookup"}
+        <div className="sm:col-span-3 flex gap-1.5">
+          <Button type="submit" disabled={isSearching} variant="secondary" className="flex-1 h-11">
+            <Search className="w-4 h-4 mr-1" aria-hidden="true" />
+            {isSearching ? "..." : "Find"}
           </Button>
+          {onOpenScanner && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Scan ticket QR or barcode"
+              onClick={onOpenScanner}
+              className="h-11 w-11 shrink-0"
+            >
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
         </div>
       </form>
 
       {isAdmin && (
-        <div className="rounded-lg border border-border bg-muted/30 p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-lg border border-border bg-muted/30 p-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="space-y-1">
             <Label htmlFor="admin-adj-amt" className="text-xs">
-              Admin Adjustment (₱, e.g. -20 discount)
+              Adjustment (₱, e.g. -20)
             </Label>
             <Input
               id="admin-adj-amt"
@@ -160,7 +198,7 @@ export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanel
           </div>
           <div className="sm:col-span-2 space-y-1">
             <Label htmlFor="admin-adj-reason" className="text-xs">
-              Audit Reason (required when applying adjustment)
+              Audit Reason (required when adjusting)
             </Label>
             <Input
               id="admin-adj-reason"
@@ -175,17 +213,16 @@ export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanel
       {lastReceipt && (
         <div
           role="status"
-          className="rounded-lg border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="rounded-lg border border-primary/30 bg-primary/5 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
         >
-          <div className="space-y-0.5 text-sm">
-            <div className="flex items-center gap-2 font-semibold text-foreground">
+          <div className="space-y-0.5 text-xs">
+            <div className="flex items-center gap-1.5 font-semibold text-foreground text-sm">
               <Receipt className="h-4 w-4 text-primary" aria-hidden="true" />
               Settled — <span className="font-data">{lastReceipt.receiptNumber}</span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Plate <strong className="font-data text-foreground">{lastReceipt.plateNumber}</strong>{" "}
-              exited Bay <strong className="font-data">{lastReceipt.slotCode}</strong> •{" "}
-              {formatDuration(lastReceipt.durationMinutes)} •{" "}
+            <p className="text-muted-foreground">
+              <strong className="font-data text-foreground">{lastReceipt.plateNumber}</strong> • Bay{" "}
+              <strong className="font-data">{lastReceipt.slotCode}</strong> •{" "}
               <strong className="font-data text-foreground">
                 {formatPeso(lastReceipt.amountDue)}
               </strong>{" "}
@@ -194,7 +231,7 @@ export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanel
           </div>
           <Button type="button" size="sm" variant="outline" onClick={() => setReceiptOpen(lastReceipt)}>
             <Printer className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
-            View / Print Receipt
+            Receipt
           </Button>
         </div>
       )}
@@ -204,48 +241,55 @@ export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanel
           No active parked vehicles match this search.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {displayedActive.map((session) => (
             <div
               key={session.id}
-              className="p-4 rounded-lg border border-border bg-card flex flex-col md:flex-row md:items-center justify-between gap-4"
+              className="p-3.5 rounded-lg border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-data font-bold text-foreground">{session.plateNumber}</span>
-                  <Badge variant="outline" className="font-data">
+                  <Badge variant="outline" className="font-data text-[11px]">
                     {session.referenceNumber}
                   </Badge>
-                  <Badge variant="secondary">{getPassCategoryLabel(session.passCategory)}</Badge>
-                  <Badge className="bg-primary text-primary-foreground font-data">
+                  <Badge className="bg-primary text-primary-foreground font-data text-[11px]">
                     Bay {session.slotCode}
                   </Badge>
                   {session.isOverstay && (
-                    <Badge variant="destructive" className="gap-1">
+                    <Badge variant="destructive" className="gap-1 text-[11px]">
                       <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                       Overstay
                     </Badge>
                   )}
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {session.vehicleTypeName} • In:{" "}
-                  <span className="font-data">{session.entryTime}</span> • Elapsed:{" "}
+                <p className="text-xs text-muted-foreground truncate">
+                  {getPassCategoryLabel(session.passCategory)} • {session.vehicleTypeName} •{" "}
                   <strong className="font-data text-foreground">
                     {formatDuration(session.durationMinutes)}
                   </strong>
-                  {session.stickerNumber ? ` • Sticker: ${session.stickerNumber}` : ""}
-                  {session.vipName ? ` • VIP: ${session.vipName}` : ""}
                 </p>
               </div>
-              <div className="flex items-center gap-3">
-                <div className="text-right">
-                  <div className="text-xs text-muted-foreground">Computed Due</div>
-                  <div className="text-lg font-data font-bold text-foreground">
+              <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                <div className="text-left sm:text-right mr-1">
+                  <div className="text-[11px] text-muted-foreground">Due</div>
+                  <div className="text-base font-data font-bold text-foreground">
                     {formatPeso(session.amountDue)}
                   </div>
                 </div>
                 <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  aria-label={`View QR ticket stub for ${session.plateNumber}`}
+                  onClick={() => setTicketOpen(session)}
+                  className="h-10 w-10"
+                >
+                  <QrCode className="h-4 w-4" aria-hidden="true" />
+                </Button>
+                <Button
                   variant="destructive"
+                  className="h-10"
                   disabled={isCheckingOutId === session.id}
                   onClick={() => handleTimeOut(session)}
                 >
@@ -258,6 +302,7 @@ export const GateTimeOutPanel = ({ activeSessions, onSuccess }: GateTimeOutPanel
       )}
 
       <ReceiptModal session={receiptOpen} onClose={() => setReceiptOpen(null)} />
+      <TicketModal session={ticketOpen} onClose={() => setTicketOpen(null)} />
     </div>
   );
 };

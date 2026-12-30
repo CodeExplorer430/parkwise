@@ -11,6 +11,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { ApiError, sessionsApi, slotsApi, typesApi } from "@/lib/api";
@@ -149,8 +150,10 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
       </div>
 
       {isLoading && (
-        <div className="p-8 text-center text-sm text-muted-foreground border rounded-lg bg-card">
-          Loading live BCP campus parking bays...
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+          {Array.from({ length: 12 }).map((_, idx) => (
+            <Skeleton key={idx} className="h-24 w-full rounded-xl" />
+          ))}
         </div>
       )}
 
@@ -166,7 +169,7 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
         </div>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
         {slots.map((slot) => {
           const isOverstay = Boolean(slot.activeSession?.isOverstay);
           return (

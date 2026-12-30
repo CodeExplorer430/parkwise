@@ -17,11 +17,13 @@ ParkWise is a full-stack campus parking management system built with **React 18,
 
 ## Visual Tour
 
-| Campus Landing & Live Rate Schedule | Gate Operations & Auto-Assign Bay |
+| Campus Landing & Live Rate Schedule | Split-Pane Gate Desk & Light Cool-Slate Sidebar |
 | --- | --- |
 | ![ParkWise Landing Hero](./docs/media/landing-hero.png) | ![ParkWise Gate Operations](./docs/media/gate-operations.png) |
-| **30-Bay Live Campus Map** | **Admin Analytics, Reports & CSV Export** |
+| **30-Bay Live Campus Map** | **Admin Analytics & Shift Cash Reconciliation** |
 | ![ParkWise Live Campus Bays](./docs/media/live-parking-bays.png) | ![ParkWise Admin Analytics](./docs/media/admin-analytics.png) |
+| **Tablet Landscape (1024×768 — Icon-Rail + Split Gate)** | **Tablet Portrait (768×1024 — Icon-Rail + Live Bays)** |
+| ![ParkWise Tablet Landscape](./docs/media/tablet-landscape.png) | ![ParkWise Tablet Portrait](./docs/media/tablet-portrait.png) |
 
 <details>
 <summary>Mobile Responsive View (390×844)</summary>
@@ -54,7 +56,8 @@ This project originated as a freelance full-stack integration and UI/UX redesign
 8. **Offline-Capable PWA & Gate Sync Queue**: Web App Manifest (`public/manifest.webmanifest`), static asset Service Worker (`public/sw.js`), and idempotent `clientRequestId` offline check-in queue that auto-flushes when campus Wi-Fi reconnects.
 9. **Reporting, Analytics & CSV Export**: Daily, Weekly, and Monthly revenue & occupancy breakdowns, per-zone utilization charts, and one-click CSV ledger export + printable executive reports.
 10. **Live Overstay & Capacity Notifications**: Real-time `NotificationBell` polling for active vehicles exceeding their category's overstay threshold and zones nearing `>= 80%` capacity.
-11. **Accessibility & Impeccable Institutional UI**: Self-hosted typography (`Red Hat Display`, `IBM Plex Sans`, `JetBrains Mono`), BCP Royal Navy & Gold palette (`DESIGN.md`), persistent Accessibility Preferences (Text Scale `100% / 112% / 124%`, High-Contrast mode, Reduced Motion), keyboard-first navigation, Skip-to-Main link, and `aria-live` announcements.
+11. **Sidebar App Shell, Tablet Mode & Barcode/QR Ticketing**: Viewport-locked (`h-dvh overflow-hidden`) **Light Cool-Slate Sidebar** with automatic tablet icon-rail collapse (`768px–1180px`), `Ctrl+K` Command Palette, Split-Pane Gate Desk, Registered Plate Auto-Complete, **Shift Cash Reconciliation** (`Cash / GCash / Maya / Exempt`), zero-dep **Code 128B Barcodes** + **ISO 18004 QR Codes** across Entry Claim Stubs, Official Receipts (A4 & 80mm thermal POS modes), Driver Digital Campus Passes, and dual-mode **USB Hardware Wedge + Tablet Camera Scanner**.
+12. **Accessibility & Impeccable Institutional UI**: Self-hosted typography (`Red Hat Display`, `IBM Plex Sans`, `JetBrains Mono`), BCP Royal Navy & Gold palette (`DESIGN.md`), persistent Accessibility Preferences (Text Scale `100% / 112% / 124%`, High-Contrast mode, Reduced Motion), keyboard-first navigation, Skip-to-Main link, and `aria-live` announcements.
 
 ---
 
@@ -96,6 +99,10 @@ docker compose up --build
 
 - **8 Local Runtime Guides:** [`docs/development/local-environments.md`](./docs/development/local-environments.md)
 - **7 IDE / Editor Guides** (PhpStorm, NetBeans, Eclipse PDT, CodeLite, VS Code, Sublime Text, Notepad++): [`docs/development/ide-setup.md`](./docs/development/ide-setup.md)
+
+### Option D: $0/month Free-Tier Cloud Deployment (TiDB Cloud + Render + Vercel / Netlify)
+
+Deploy ParkWise live on the internet with zero paid subscriptions using **TiDB Cloud Serverless** (Singapore, `$0` spending cap), **Render Free Docker Web Service** (`render.yaml`), and **Vercel** (`vercel.json`) or **Netlify** (`netlify.toml`) same-origin `/api/*` proxy (keeping PHP session cookies 100% first-party across iPad Safari, Chrome, and Firefox). See [`docs/deployment/free-tier-cloud-deploy.md`](./docs/deployment/free-tier-cloud-deploy.md).
 
 ---
 

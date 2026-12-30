@@ -80,7 +80,7 @@ export const Footer = () => {
         </div>
 
         <div className="mt-10 pt-6 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground">
-          <p>
+          <p className="max-w-[58ch]">
             © 2024–2026 ParkWise Campus Parking System. Built for Bestlink College of the
             Philippines (BCP) — Millionaire&apos;s Village Campus (BSIT CCS1201/ADV02 Human-Computer
             Interaction project for Rodney B. Bagay &amp; team).

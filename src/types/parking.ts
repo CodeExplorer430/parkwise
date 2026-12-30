@@ -191,4 +191,12 @@ export interface AnalyticsPayload {
     slotCode: string;
     sessions: number;
   }>;
+  paymentBreakdown?: {
+    cash: number;
+    gcash: number;
+    maya: number;
+    exemptCount: number;
+    adjustmentsTotal: number;
+    completedCount: number;
+  };
 }

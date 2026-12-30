@@ -1,8 +1,9 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatPeso, getZoneLabel } from "@/lib/formatters";
 import type { AnalyticsPayload, ReportPeriod } from "@/types/parking";
-import { Download, Printer } from "lucide-react";
+import { Banknote, Download, Printer, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 
 interface ReportsExportPanelProps {
   period: ReportPeriod;
@@ -17,8 +18,16 @@ export const ReportsExportPanel = ({
 }: ReportsExportPanelProps) => {
   const handleExportCsv = () => {
     if (!analytics) return;
+    const pb = analytics.paymentBreakdown;
     const rows: string[][] = [
       ["ParkWise BCP Millionaire's Village Campus Report", `Period: ${period.toUpperCase()}`],
+      [],
+      ["Shift / Period Cash Reconciliation", "Amount / Count"],
+      ["Cash Collections (PHP)", (pb?.cash ?? 0).toFixed(2)],
+      ["GCash Collections (PHP)", (pb?.gcash ?? 0).toFixed(2)],
+      ["Maya Collections (PHP)", (pb?.maya ?? 0).toFixed(2)],
+      ["Exempt / Grace Passes", String(pb?.exemptCount ?? 0)],
+      ["Admin Adjustments (PHP)", (pb?.adjustmentsTotal ?? 0).toFixed(2)],
       [],
       ["Date", "Sessions", "Revenue (PHP)"],
       ...analytics.weeklyRevenue.map((r) => [r.fullDate, String(r.sessions), r.revenue.toFixed(2)]),
@@ -45,17 +54,23 @@ export const ReportsExportPanel = ({
     URL.revokeObjectURL(url);
   };
 
+  const pb = analytics?.paymentBreakdown;
+
   return (
     <Card className="border border-border bg-card">
       <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <CardTitle>Campus Occupancy &amp; Period Reports</CardTitle>
+          <CardTitle>Campus Occupancy, Shift Cash Reconciliation &amp; Reports</CardTitle>
           <CardDescription>
-            Switch between Daily, Weekly, and Monthly windows or export CSV / printable summary
+            Daily, Weekly, and Monthly payment tender breakdown, zone utilization &amp; CSV export
           </CardDescription>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-border p-0.5 bg-muted/40" role="group" aria-label="Report period">
+          <div
+            className="inline-flex rounded-lg border border-border p-0.5 bg-muted/40"
+            role="group"
+            aria-label="Report period"
+          >
             {(["daily", "weekly", "monthly"] as ReportPeriod[]).map((p) => (
               <Button
                 key={p}
@@ -80,50 +95,88 @@ export const ReportsExportPanel = ({
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        {analytics && (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
-            <div>
-              <span className="text-muted-foreground">Selected Period Collections: </span>
-              <strong className="font-data text-foreground">
-                {formatPeso(analytics.kpis.periodRevenue)}
-              </strong>
-            </div>
-            <div>
-              <span className="text-muted-foreground">Overall Occupancy: </span>
-              <strong className="font-data text-foreground">
-                {analytics.kpis.occupancyRate}% ({analytics.kpis.occupiedSlots}/
-                {analytics.kpis.totalSlots} bays)
-              </strong>
-            </div>
+        {!analytics ? (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-16 w-full rounded-lg" />
+            ))}
           </div>
-        )}
+        ) : (
+          <>
+            {/* Shift / Period Cash Reconciliation Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-lg border border-border bg-muted/30 p-3">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Banknote className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                  Cash Drawer ({period})
+                </div>
+                <div className="font-data text-lg font-bold text-foreground mt-1">
+                  {formatPeso(pb?.cash ?? 0)}
+                </div>
+              </div>
+              <div className="rounded-lg border border-border bg-muted/30 p-3">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Smartphone className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  GCash Collections
+                </div>
+                <div className="font-data text-lg font-bold text-foreground mt-1">
+                  {formatPeso(pb?.gcash ?? 0)}
+                </div>
+              </div>
+              <div className="rounded-lg border border-border bg-muted/30 p-3">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Wallet className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                  Maya Collections
+                </div>
+                <div className="font-data text-lg font-bold text-foreground mt-1">
+                  {formatPeso(pb?.maya ?? 0)}
+                </div>
+              </div>
+              <div className="rounded-lg border border-border bg-muted/30 p-3">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                  Exempt / Adjustments
+                </div>
+                <div className="font-data text-sm font-bold text-foreground mt-1.5">
+                  {pb?.exemptCount ?? 0} exempt •{" "}
+                  {(pb?.adjustmentsTotal ?? 0) >= 0 ? "+" : ""}
+                  {formatPeso(pb?.adjustmentsTotal ?? 0)}
+                </div>
+              </div>
+            </div>
 
-        <div className="rounded-lg border border-border overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse">
-            <thead>
-              <tr className="border-b border-border bg-muted/50 text-xs uppercase text-muted-foreground">
-                <th className="py-2.5 px-3">Campus Zone</th>
-                <th className="py-2.5 px-3 text-right">Total Bays</th>
-                <th className="py-2.5 px-3 text-right">Occupied</th>
-                <th className="py-2.5 px-3 text-right">Available</th>
-                <th className="py-2.5 px-3 text-right">Occupancy Rate</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {(analytics?.zoneOccupancy ?? []).map((z) => (
-                <tr key={z.zone}>
-                  <td className="py-2.5 px-3 font-medium text-foreground">{getZoneLabel(z.zone)}</td>
-                  <td className="py-2.5 px-3 text-right font-data">{z.total}</td>
-                  <td className="py-2.5 px-3 text-right font-data">{z.occupied}</td>
-                  <td className="py-2.5 px-3 text-right font-data text-emerald-800">{z.available}</td>
-                  <td className="py-2.5 px-3 text-right font-data font-semibold">
-                    {z.occupancyRate}%
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            <div className="rounded-lg border border-border overflow-x-auto">
+              <table className="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr className="border-b border-border bg-muted/50 text-xs uppercase text-muted-foreground">
+                    <th className="py-2.5 px-3">Campus Zone</th>
+                    <th className="py-2.5 px-3 text-right">Total Bays</th>
+                    <th className="py-2.5 px-3 text-right">Occupied</th>
+                    <th className="py-2.5 px-3 text-right">Available</th>
+                    <th className="py-2.5 px-3 text-right">Occupancy Rate</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {analytics.zoneOccupancy.map((z) => (
+                    <tr key={z.zone}>
+                      <td className="py-2.5 px-3 font-medium text-foreground">
+                        {getZoneLabel(z.zone)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-data">{z.total}</td>
+                      <td className="py-2.5 px-3 text-right font-data">{z.occupied}</td>
+                      <td className="py-2.5 px-3 text-right font-data text-emerald-800">
+                        {z.available}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-data font-semibold">
+                        {z.occupancyRate}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </CardContent>
     </Card>
   );

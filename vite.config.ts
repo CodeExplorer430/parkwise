@@ -24,6 +24,7 @@ export default defineConfig(({ mode }) => {
           manualChunks: {
             "react-vendor": ["react", "react-dom", "react-router-dom", "@tanstack/react-query"],
             "charts-vendor": ["recharts"],
+            "scanner-vendor": ["qrcode", "jsqr", "cmdk"],
             "ui-vendor": ["lucide-react", "@radix-ui/react-dialog", "@radix-ui/react-select", "@radix-ui/react-tabs", "@radix-ui/react-toast"],
           },
         },

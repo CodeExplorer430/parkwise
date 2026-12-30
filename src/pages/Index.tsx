@@ -219,7 +219,7 @@ const Index = () => {
               <h2 className="text-2xl sm:text-3xl font-bold text-foreground">
                 Three Campus Entry Passes. One Unified Gate Desk.
               </h2>
-              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-[60ch]">
                 Designed directly from Bestlink College&apos;s security gate procedure so attendants
                 check vehicles in with auto-assigned bays and print itemized Philippine Peso
                 receipts at exit — even during intermittent campus Wi-Fi.
