@@ -103,4 +103,43 @@ function runSpec006And007Checks(
         $backfillVeh['status'] === 201 && count($custHist['json']['sessions'] ?? []) >= 1,
         'Registering plate backfills vehicle_id onto prior walk-in sessions'
     );
+
+    // Spec 008 RBAC, RA 10173 Privacy & Security Regression Guards
+    $custSlots = httpRequest('GET', "{$baseUrl}/slots.php", null, $cookieCustomer);
+    $leakedOtherDriver = false;
+    foreach ($custSlots['json']['slots'] ?? [] as $sl) {
+        if (($sl['status'] ?? '') === 'occupied' && !empty($sl['activeSession'])) {
+            if (strtoupper((string) ($sl['activeSession']['plateNumber'] ?? '')) === 'BLK-909') {
+                $leakedOtherDriver = true;
+            }
+        }
+    }
+    check($custSlots['status'] === 200 && !$leakedOtherDriver, 'RA 10173 privacy: slots.php scrubs other drivers activeSession details for customer');
+
+    $selfSticker = httpRequest('POST', "{$baseUrl}/vehicles.php", json_encode([
+        'plateNumber' => 'STK-FAKE', 'vehicleTypeId' => 'motorcycle', 'brand' => 'Honda', 'model' => 'Click',
+        'color' => 'Black', 'passCategory' => 'sticker', 'stickerNumber' => 'FAKE-999',
+    ]), $cookieCustomer);
+    check($selfSticker['status'] === 403, 'Customer blocked from self-granting BCP Sticker discount (403)');
+
+    $resVehId = (int) ($backfillVeh['json']['vehicle']['id'] ?? 0);
+    if ($resVehId > 0) {
+        $attDelOther = httpRequest('DELETE', "{$baseUrl}/vehicles.php?id={$resVehId}", null, $cookieAttendant);
+        check($attDelOther['status'] === 403, 'Attendant blocked from deleting another user vehicle (403)');
+    }
+
+    $attSelfDel = httpRequest('DELETE', "{$baseUrl}/auth/me.php", json_encode(['password' => 'Attendant@123']), $cookieAttendant);
+    check($attSelfDel['status'] === 403, 'Staff attendant account blocked from self-delete (403)');
+
+    $resetRateJar = sys_get_temp_dir() . '/pw-reset-rate-' . bin2hex(random_bytes(3)) . '.cookie';
+    for ($i = 0; $i < 5; $i++) {
+        httpRequest('POST', "{$baseUrl}/auth/reset_password.php", json_encode([
+            'email' => 'ratecheck@bcp.edu.ph', 'code' => '00000000', 'newPassword' => 'TestPass@123', 'confirmPassword' => 'TestPass@123',
+        ]), $resetRateJar);
+    }
+    $reset429 = httpRequest('POST', "{$baseUrl}/auth/reset_password.php", json_encode([
+        'email' => 'ratecheck@bcp.edu.ph', 'code' => '00000000', 'newPassword' => 'TestPass@123', 'confirmPassword' => 'TestPass@123',
+    ]), $resetRateJar);
+    @unlink($resetRateJar);
+    check($reset429['status'] === 429, 'reset_password.php rate limit triggers HTTP 429 after 5 failed attempts');
 }

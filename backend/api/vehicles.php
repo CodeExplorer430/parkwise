@@ -75,8 +75,8 @@ try {
         if (!isValidPassCategory($passCategory)) {
             jsonError('Invalid pass category.', 400, 'VALIDATION_ERROR', ['field' => 'passCategory']);
         }
-        if (!$isStaff && $passCategory === 'vip') {
-            jsonError('Only campus staff may assign VIP pass vehicles.', 403, 'FORBIDDEN');
+        if (!$isStaff && $method === 'POST' && $passCategory !== 'guest') {
+            jsonError('BCP Sticker and VIP pass discounts must be verified and activated by Campus Security staff.', 403, 'FORBIDDEN');
         }
 
         $stickerNumber = optionalString($data, 'stickerNumber', 40);
@@ -121,7 +121,7 @@ try {
             if ($id <= 0) {
                 jsonError('Valid vehicle id is required.', 400, 'VALIDATION_ERROR');
             }
-            $check = $pdo->prepare('SELECT id, user_id FROM vehicles WHERE id = ? LIMIT 1');
+            $check = $pdo->prepare('SELECT id, user_id, pass_category, sticker_number, vip_code FROM vehicles WHERE id = ? LIMIT 1');
             $check->execute([$id]);
             $existing = $check->fetch();
             if (!$existing) {
@@ -129,6 +129,15 @@ try {
             }
             if (!$isStaff && (int) $existing['user_id'] !== (int) $user['id']) {
                 jsonError('You can only edit your own registered vehicles.', 403, 'FORBIDDEN');
+            }
+            if (!$isStaff) {
+                if ($passCategory !== (string) $existing['pass_category'] && $passCategory !== 'guest') {
+                    jsonError('BCP Sticker and VIP pass discounts must be verified by Campus Security staff.', 403, 'FORBIDDEN');
+                }
+                // Preserve staff-verified sticker/VIP values when driver edits vehicle model/color
+                $passCategory = (string) $existing['pass_category'];
+                $stickerNumber = (string) ($existing['sticker_number'] ?? '');
+                $vipCode = (string) ($existing['vip_code'] ?? '');
             }
             $dupStmt = $pdo->prepare('SELECT id FROM vehicles WHERE UPPER(plate_number) = UPPER(?) AND id <> ? LIMIT 1');
             $dupStmt->execute([$plate, $id]);
@@ -168,14 +177,33 @@ try {
         if ($id <= 0) {
             jsonError('Valid vehicle id is required.', 400, 'VALIDATION_ERROR');
         }
-        $check = $pdo->prepare('SELECT id, user_id FROM vehicles WHERE id = ? LIMIT 1');
+        $check = $pdo->prepare('SELECT id, user_id, plate_number FROM vehicles WHERE id = ? LIMIT 1');
         $check->execute([$id]);
         $existing = $check->fetch();
         if (!$existing) {
             jsonError('Vehicle not found.', 404, 'NOT_FOUND');
         }
-        if (!$isStaff && (int) $existing['user_id'] !== (int) $user['id']) {
-            jsonError('You can only delete your own registered vehicles.', 403, 'FORBIDDEN');
+        $isAdmin = $user['role'] === 'admin';
+        if (!$isAdmin && (int) $existing['user_id'] !== (int) $user['id']) {
+            jsonError('Only campus administrators or the vehicle owner may delete a registered vehicle.', 403, 'FORBIDDEN');
+        }
+        $parkedCheck = $pdo->prepare(
+            'SELECT COUNT(*) FROM parking_sessions WHERE (vehicle_id = ? OR UPPER(plate_number) = UPPER(?)) AND status = \'parked\''
+        );
+        $parkedCheck->execute([$id, (string) $existing['plate_number']]);
+        if ((int) $parkedCheck->fetchColumn() > 0) {
+            jsonError('Cannot remove a vehicle while it is currently parked on campus.', 409, 'ACTIVE_SESSION_BLOCK');
+        }
+        try {
+            $resCheck = $pdo->prepare(
+                'SELECT COUNT(*) FROM bay_reservations WHERE (vehicle_id = ? OR UPPER(plate_number) = UPPER(?)) AND status = \'active\''
+            );
+            $resCheck->execute([$id, (string) $existing['plate_number']]);
+            if ((int) $resCheck->fetchColumn() > 0) {
+                jsonError('Cancel the active bay reservation for this vehicle before removing it.', 409, 'ACTIVE_RESERVATION_BLOCK');
+            }
+        } catch (Throwable $e) {
+            // Ignore if table not present
         }
         $pdo->prepare('DELETE FROM vehicles WHERE id = ?')->execute([$id]);
         jsonResponse(['message' => 'Vehicle removed successfully.']);

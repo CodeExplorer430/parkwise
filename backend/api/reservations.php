@@ -112,10 +112,14 @@ try {
                 jsonError('Reservation blocked by campus security watchlist: ' . $watchlistEntry['reason'], 403, 'WATCHLIST_BLOCKED');
             }
 
-            $vehStmt = $pdo->prepare('SELECT id, vehicle_type_id, pass_category FROM vehicles WHERE UPPER(plate_number) = UPPER(?) LIMIT 1');
+            $vehStmt = $pdo->prepare('SELECT id, user_id, vehicle_type_id, pass_category FROM vehicles WHERE UPPER(plate_number) = UPPER(?) LIMIT 1');
             $vehStmt->execute([$plate]);
             $veh = $vehStmt->fetch();
             if ($veh && !$isStaff) {
+                if ($veh['user_id'] !== null && (int) $veh['user_id'] !== (int) $user['id']) {
+                    $pdo->rollBack();
+                    jsonError('This plate number is registered to another campus account.', 403, 'FORBIDDEN');
+                }
                 $allowedZones = preferredZonesForVehicle((string) $veh['vehicle_type_id'], (string) $veh['pass_category']);
                 if (!in_array((string) $slot['zone'], $allowedZones, true)) {
                     $pdo->rollBack();

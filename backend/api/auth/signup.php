@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/bootstrap.php';
 require_once __DIR__ . '/../../lib/validators.php';
+require_once __DIR__ . '/../../lib/rate_limit.php';
 
 bootstrapApi(['POST', 'OPTIONS']);
 
@@ -37,9 +38,11 @@ if ($rawUsername === '') {
 
 try {
     $pdo = getDbConnection();
+    enforceRateLimit($pdo, 'signup', 'ip', 10, 600);
     $check = $pdo->prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?) LIMIT 1');
     $check->execute([$email, $rawUsername]);
     if ($check->fetch()) {
+        recordRateLimitFailure($pdo, 'signup', 'ip', 600);
         jsonError('An account with that email or username already exists.', 409, 'DUPLICATE_ACCOUNT');
     }
 

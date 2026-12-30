@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/bootstrap.php';
 require_once __DIR__ . '/../../lib/validators.php';
+require_once __DIR__ . '/../../lib/rate_limit.php';
 
 bootstrapApi(['POST', 'OPTIONS']);
 
@@ -31,6 +32,7 @@ if ($newPassword !== $confirmPassword) {
 
 try {
     $pdo = getDbConnection();
+    enforceRateLimit($pdo, 'reset_password', $email, 5, 600);
     $tokenHash = hash('sha256', $code);
     $now = nowTimestamp();
 
@@ -45,8 +47,10 @@ try {
     $row = $stmt->fetch();
 
     if (!$row || $row['used_at'] !== null || strtotime((string) $row['expires_at']) < time()) {
+        recordRateLimitFailure($pdo, 'reset_password', $email, 600);
         jsonError('Recovery code is invalid or has expired.', 400, 'INVALID_RESET_TOKEN');
     }
+    clearRateLimit($pdo, 'reset_password', $email);
 
     $pdo->beginTransaction();
     try {

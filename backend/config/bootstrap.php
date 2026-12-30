@@ -57,6 +57,9 @@ function bootstrapApi(array $allowedMethods = ['GET', 'POST', 'PUT', 'DELETE', '
 
     header('Content-Type: application/json; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Cache-Control: no-store, private');
 
     $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
     if (isAllowedCorsOrigin($origin)) {

@@ -10,13 +10,21 @@ require_once __DIR__ . '/../lib/audit_helper.php';
 bootstrapApi(['GET', 'POST', 'PUT', 'OPTIONS']);
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-requireAuth();
+$user = requireAuth();
+$isStaff = in_array($user['role'], ['admin', 'attendant'], true);
 
 try {
     $pdo = getDbConnection();
 
     if ($method === 'GET') {
         expireStaleReservations($pdo);
+
+        $myVehicleIds = [];
+        if (!$isStaff) {
+            $mvStmt = $pdo->prepare('SELECT id FROM vehicles WHERE user_id = ?');
+            $mvStmt->execute([(int) $user['id']]);
+            $myVehicleIds = array_map('intval', array_column($mvStmt->fetchAll(), 'id'));
+        }
 
         $activeResMap = [];
         try {
@@ -27,6 +35,9 @@ try {
                  WHERE r.status = \'active\''
             )->fetchAll();
             foreach ($resRows as $rr) {
+                if (!$isStaff && (int) $rr['user_id'] !== (int) $user['id']) {
+                    continue;
+                }
                 $expTs = strtotime((string) $rr['expires_at']);
                 $activeResMap[(int) $rr['slot_id']] = [
                     'id' => (int) $rr['id'],
@@ -45,7 +56,7 @@ try {
         $zoneFilter = trim((string) ($_GET['zone'] ?? ''));
         $sql = 'SELECT s.id, s.slot_code, s.zone, s.parking_type_id, s.status, s.current_session_id,
                        pt.name AS parking_type_name, pt.multiplier,
-                       ps.reference_number, ps.plate_number, ps.vehicle_type_id, ps.pass_category,
+                       ps.reference_number, ps.vehicle_id, ps.plate_number, ps.vehicle_type_id, ps.pass_category,
                        ps.sticker_number, ps.vip_name, ps.driver_name, ps.entry_time,
                        vt.name AS vehicle_type_name, vt.base_rate, vt.hourly_rate, vt.max_daily,
                        vt.sticker_discount_pct, vt.grace_minutes, vt.overstay_threshold_minutes
@@ -66,7 +77,9 @@ try {
         $slots = [];
         foreach ($stmt->fetchAll() as $row) {
             $activeSession = null;
-            if ($row['current_session_id'] !== null && $row['reference_number'] !== null) {
+            $sessionVehId = $row['vehicle_id'] !== null ? (int) $row['vehicle_id'] : 0;
+            $canViewSession = $isStaff || ($sessionVehId > 0 && in_array($sessionVehId, $myVehicleIds, true));
+            if ($canViewSession && $row['current_session_id'] !== null && $row['reference_number'] !== null) {
                 $durationMinutes = calculateDurationMinutes((string) $row['entry_time']);
                 $graceMinutes = (int) ($row['grace_minutes'] ?? 0);
                 $overstayThreshold = (int) ($row['overstay_threshold_minutes'] ?? 240);

@@ -52,23 +52,53 @@ try {
     unset($z);
     $occupancyRate = $totalSlots > 0 ? round(($occupiedSlots / $totalSlots) * 100, 1) : 0.0;
 
-    // 2. Session aggregations in PHP for MySQL/MariaDB/SQLite parity
-    $sessions = $pdo->query(
-        'SELECT ps.pass_category, ps.entry_time, ps.exit_time, ps.duration_minutes, ps.amount_due,
-                ps.manual_adjustment, ps.status, ps.payment_method, ps.payment_status,
-                s.slot_code, s.zone
-         FROM parking_sessions ps
-         JOIN parking_slots s ON s.id = ps.slot_id'
-    )->fetchAll();
-
+    // 2. Bounded SQL aggregates & period-scoped session scan (prevents full-table memory growth)
     $todayStr = date('Y-m-d');
     $startDateStr = date('Y-m-d', strtotime('-' . ($daysBack - 1) . ' days'));
-    $cutoffTs = strtotime($startDateStr . ' 00:00:00');
+    $cutoffStr = $startDateStr . ' 00:00:00';
+    $cutoffTs = strtotime($cutoffStr);
+
+    $kpiRow = $pdo->query(
+        'SELECT COUNT(*) AS total_sessions,
+                SUM(CASE WHEN status = \'parked\' THEN 1 ELSE 0 END) AS active_vehicles,
+                AVG(CASE WHEN status = \'completed\' THEN duration_minutes ELSE NULL END) AS avg_mins
+         FROM parking_sessions'
+    )->fetch() ?: [];
+    $totalSessionsAll = (int) ($kpiRow['total_sessions'] ?? 0);
+    $activeVehicles = (int) ($kpiRow['active_vehicles'] ?? 0);
+    $avgDurationHours = $kpiRow['avg_mins'] !== null ? round(((float) $kpiRow['avg_mins']) / 60, 1) : 0.0;
+
+    $passCounts = ['guest' => 0, 'sticker' => 0, 'vip' => 0];
+    foreach ($pdo->query('SELECT pass_category, COUNT(*) AS cnt FROM parking_sessions GROUP BY pass_category')->fetchAll() as $pc) {
+        $cat = (string) $pc['pass_category'];
+        if (isset($passCounts[$cat])) {
+            $passCounts[$cat] = (int) $pc['cnt'];
+        }
+    }
+
+    $topBays = array_map(
+        static fn (array $r): array => ['slotCode' => (string) $r['slot_code'], 'sessions' => (int) $r['cnt']],
+        $pdo->query(
+            'SELECT s.slot_code, COUNT(*) AS cnt
+             FROM parking_sessions ps
+             JOIN parking_slots s ON s.id = ps.slot_id
+             GROUP BY s.slot_code
+             ORDER BY cnt DESC
+             LIMIT 8'
+        )->fetchAll()
+    );
+
+    $sessionStmt = $pdo->prepare(
+        'SELECT ps.entry_time, ps.exit_time, ps.amount_due, ps.manual_adjustment,
+                ps.status, ps.payment_method, ps.payment_status
+         FROM parking_sessions ps
+         WHERE ps.status = \'parked\' OR ps.entry_time >= ? OR ps.exit_time >= ?'
+    );
+    $sessionStmt->execute([$cutoffStr, $cutoffStr]);
+    $sessions = $sessionStmt->fetchAll();
+
     $todayRevenue = 0.0;
     $periodRevenue = 0.0;
-    $totalCompletedDuration = 0;
-    $completedCount = 0;
-    $activeVehicles = 0;
     $paymentBreakdown = [
         'cash' => 0.0,
         'gcash' => 0.0,
@@ -94,25 +124,8 @@ try {
         '06:00' => 0, '09:00' => 0, '12:00' => 0,
         '15:00' => 0, '18:00' => 0, '21:00' => 0,
     ];
-    $passCounts = ['guest' => 0, 'sticker' => 0, 'vip' => 0];
-    $bayCounts = [];
 
     foreach ($sessions as $s) {
-        $slotCode = (string) $s['slot_code'];
-        $bayCounts[$slotCode] = ($bayCounts[$slotCode] ?? 0) + 1;
-
-        $cat = (string) $s['pass_category'];
-        if (isset($passCounts[$cat])) {
-            $passCounts[$cat]++;
-        }
-
-        if ($s['status'] === 'parked') {
-            $activeVehicles++;
-        } else {
-            $completedCount++;
-            $totalCompletedDuration += (int) ($s['duration_minutes'] ?? 0);
-        }
-
         $entryTs = strtotime((string) $s['entry_time']);
         if ($entryTs !== false && $entryTs >= $cutoffTs) {
             $entryDate = date('Y-m-d', $entryTs);
@@ -164,13 +177,6 @@ try {
         }
     }
 
-    arsort($bayCounts);
-    $topBays = [];
-    foreach (array_slice($bayCounts, 0, 8, true) as $code => $cnt) {
-        $topBays[] = ['slotCode' => $code, 'sessions' => $cnt];
-    }
-
-    $avgDurationHours = $completedCount > 0 ? round(($totalCompletedDuration / $completedCount) / 60, 1) : 0.0;
     $hourlyUsage = [];
     foreach ($hourBuckets as $label => $count) {
         $hourlyUsage[] = ['hour' => $label, 'usage' => $count];
@@ -187,7 +193,7 @@ try {
             'todayRevenue' => round($todayRevenue, 2),
             'periodRevenue' => round($periodRevenue, 2),
             'avgDurationHours' => $avgDurationHours,
-            'totalSessions' => count($sessions),
+            'totalSessions' => $totalSessionsAll,
         ],
         'weeklyRevenue' => array_values($seriesMap),
         'hourlyUsage' => $hourlyUsage,

@@ -82,8 +82,8 @@ if ($method === 'PUT') {
 
 if ($method === 'DELETE') {
     $sessionUser = requireAuth();
-    if ($sessionUser['role'] === 'admin') {
-        jsonError('Administrator accounts cannot self-delete. Contact another admin.', 403, 'FORBIDDEN');
+    if ($sessionUser['role'] !== 'customer') {
+        jsonError('Staff accounts cannot self-delete. Contact the Campus Administrator.', 403, 'FORBIDDEN');
     }
     $data = readJsonBody();
     $password = (string) ($data['password'] ?? '');
