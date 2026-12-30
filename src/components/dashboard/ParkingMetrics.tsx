@@ -1,65 +1,65 @@
+import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
-import { BarChart, Clock, Car, CreditCard } from "lucide-react";
-
-const metrics = [
-  {
-    title: "Total Vehicles",
-    value: "45",
-    change: "+2.5%",
-    icon: Car,
-  },
-  {
-    title: "Average Duration",
-    value: "2.5 hrs",
-    change: "-0.3%",
-    icon: Clock,
-  },
-  {
-    title: "Today's Revenue",
-    value: "₱15,234",
-    change: "+18.2%",
-    icon: CreditCard,
-  },
-  {
-    title: "Occupancy Rate",
-    value: "75%",
-    change: "+5.2%",
-    icon: BarChart,
-  },
-];
+import { BarChart3, Car, Clock, CreditCard } from "lucide-react";
+import { analyticsApi } from "@/lib/api";
+import { formatPeso } from "@/lib/formatters";
 
 export const ParkingMetrics = () => {
+  const { data, isLoading } = useQuery({
+    queryKey: ["analytics"],
+    queryFn: () => analyticsApi.get(),
+  });
+
+  const kpis = data?.kpis;
+
+  const metrics = [
+    {
+      title: "Active Parked Vehicles",
+      value: isLoading ? "..." : String(kpis?.activeVehicles ?? 0),
+      subtitle: `${kpis?.availableSlots ?? 0} of ${kpis?.totalSlots ?? 0} bays free`,
+      icon: Car,
+    },
+    {
+      title: "Average Stay",
+      value: isLoading ? "..." : `${kpis?.avgDurationHours ?? 0} hrs`,
+      subtitle: `${kpis?.totalSessions ?? 0} logged sessions`,
+      icon: Clock,
+    },
+    {
+      title: "Today's Collections",
+      value: isLoading ? "..." : formatPeso(kpis?.todayRevenue ?? 0),
+      subtitle: "Completed paid exits today",
+      icon: CreditCard,
+    },
+    {
+      title: "Bay Occupancy Rate",
+      value: isLoading ? "..." : `${kpis?.occupancyRate ?? 0}%`,
+      subtitle: `${kpis?.occupiedSlots ?? 0} bays currently occupied`,
+      icon: BarChart3,
+    },
+  ];
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-      {metrics.map((metric) => (
-        <Card key={metric.title} className="p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">
-                {metric.title}
-              </p>
-              <p className="text-2xl font-bold">{metric.value}</p>
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {metrics.map((metric) => {
+        const Icon = metric.icon;
+        return (
+          <Card key={metric.title} className="p-5 border-slate-200 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-medium text-slate-600 uppercase tracking-wide">
+                  {metric.title}
+                </p>
+                <p className="text-2xl font-bold text-slate-900 mt-1">{metric.value}</p>
+                <p className="text-xs text-slate-500 mt-1">{metric.subtitle}</p>
+              </div>
+              <div className="p-3 rounded-full bg-blue-50 text-blue-800">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </div>
             </div>
-            <div className="rounded-full p-3 bg-primary/10">
-              <metric.icon className="h-6 w-6 text-primary" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <span
-              className={`text-sm font-medium ${
-                metric.change.startsWith("+")
-                  ? "text-green-600"
-                  : "text-red-600"
-              }`}
-            >
-              {metric.change}
-            </span>
-            <span className="text-sm text-muted-foreground ml-2">
-              from last week
-            </span>
-          </div>
-        </Card>
-      ))}
+          </Card>
+        );
+      })}
     </div>
   );
 };
