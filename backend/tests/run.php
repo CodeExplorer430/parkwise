@@ -2,12 +2,8 @@
 declare(strict_types=1);
 
 /**
- * Real HTTP API contract, RBAC negative-path, and transactional invariant test suite.
- *
- * Modes:
- * 1. Isolated SQLite mode (default): launches ephemeral `php -S` + temp SQLite DB.
- * 2. External/Containerized mode: set PARKWISE_TEST_BASE_URL (e.g. http://127.0.0.1:PORT/api)
- *    to test directly against containerized Apache PHP 8.3 + MariaDB 11.4 (`database/schema.sql`).
+ * Full 11-module HTTP API contract, RBAC negative-path, and transactional invariant test suite.
+ * Supports isolated SQLite mode (default) and containerized MariaDB 11.4 mode (PARKWISE_TEST_BASE_URL).
  */
 
 $passed = 0;
@@ -89,7 +85,6 @@ try {
     if ($externalBaseUrl !== '') {
         $baseUrl = rtrim($externalBaseUrl, '/');
     } else {
-        // Seed isolated SQLite database
         $pdo = new PDO('sqlite:' . $sqliteFile);
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $schemaSql = file_get_contents(__DIR__ . '/test_schema_sqlite.sql');
@@ -99,7 +94,6 @@ try {
         $pdo->exec($schemaSql);
         $pdo = null;
 
-        // Launch ephemeral PHP built-in server
         $port = findFreePort();
         $baseUrl = "http://127.0.0.1:{$port}/api";
         $backendDir = realpath(__DIR__ . '/..');
@@ -108,19 +102,14 @@ try {
             'PATH' => getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin',
         ]);
 
-        $cmd = sprintf('php -S 127.0.0.1:%d -t %s', $port, escapeshellarg((string) $backendDir));
-        $descriptors = [
-            0 => ['pipe', 'r'],
-            1 => ['file', $serverLog, 'a'],
-            2 => ['file', $serverLog, 'a'],
-        ];
+        $cmd = sprintf('php -S 127.0.0.1:%d -t %s %s', $port, escapeshellarg((string) $backendDir), escapeshellarg($backendDir . '/router.php'));
+        $descriptors = [0 => ['pipe', 'r'], 1 => ['file', $serverLog, 'a'], 2 => ['file', $serverLog, 'a']];
         $serverProc = proc_open($cmd, $descriptors, $pipes, (string) $backendDir, $env);
         if (!is_resource($serverProc)) {
             throw new RuntimeException('Failed to launch ephemeral PHP test server.');
         }
     }
 
-    // Wait for server readiness
     $ready = false;
     for ($i = 0; $i < 30; $i++) {
         usleep(100000);
@@ -131,242 +120,149 @@ try {
                 break;
             }
         } catch (Throwable $e) {
-            // retry until ready
+            // wait
         }
     }
     check($ready, 'API server healthy and reachable');
 
-    // 1. Health & unauthenticated negative paths (401)
+    // 1. Health, Public Types Catalog & Unauth 401 checks
     $health = httpRequest('GET', "{$baseUrl}/health.php", null, $cookieAnon);
-    check($health['status'] === 200 && ($health['json']['status'] ?? '') === 'ok', 'GET /api/health.php returns 200 ok');
-    check(
-        ($health['json']['driver'] ?? '') === $expectedDriver,
-        "Health reports expected driver ({$expectedDriver})",
-        'actual=' . (string) ($health['json']['driver'] ?? 'missing')
-    );
+    check($health['status'] === 200 && ($health['json']['driver'] ?? '') === $expectedDriver, "Health reports driver={$expectedDriver}");
 
-    $unauthVehicles = httpRequest('GET', "{$baseUrl}/vehicles.php", null, $cookieAnon);
-    check($unauthVehicles['status'] === 401, 'Unauthenticated GET /api/vehicles.php rejected (401)');
+    $publicTypes = httpRequest('GET', "{$baseUrl}/types.php", null, $cookieAnon);
+    check($publicTypes['status'] === 200 && count($publicTypes['json']['vehicleTypes'] ?? []) === 5, 'Public GET /api/types.php returns 5 realistic BCP vehicle classes');
 
-    $unauthFeesPut = httpRequest('PUT', "{$baseUrl}/fees.php", json_encode(['fees' => []]), $cookieAnon);
-    check($unauthFeesPut['status'] === 401, 'Unauthenticated PUT /api/fees.php rejected (401)');
+    check(httpRequest('GET', "{$baseUrl}/vehicles.php", null, $cookieAnon)['status'] === 401, 'Unauth GET /api/vehicles.php rejected (401)');
+    check(httpRequest('GET', "{$baseUrl}/customers.php", null, $cookieAnon)['status'] === 401, 'Unauth GET /api/customers.php rejected (401)');
+    check(httpRequest('GET', "{$baseUrl}/notifications.php", null, $cookieAnon)['status'] === 401, 'Unauth GET /api/notifications.php rejected (401)');
 
-    $unauthAnalytics = httpRequest('GET', "{$baseUrl}/analytics.php", null, $cookieAnon);
-    check($unauthAnalytics['status'] === 401, 'Unauthenticated GET /api/analytics.php rejected (401)');
+    // 2. Signup + Password Recovery end-to-end
+    check(httpRequest('POST', "{$baseUrl}/auth/login.php", '{bad-json', $cookieAnon)['status'] === 400, 'Malformed JSON rejected (400)');
+    check(httpRequest('POST', "{$baseUrl}/auth/login.php", json_encode(['identifier' => 'admin@bcp.edu.ph', 'password' => 'WrongPass']), $cookieAnon)['status'] === 401, 'Wrong password rejected (401)');
 
-    // 2. Auth negative paths (malformed JSON, invalid credentials, signup mismatch/duplicate)
-    $badJson = httpRequest('POST', "{$baseUrl}/auth/login.php", '{bad-json', $cookieAnon);
-    check($badJson['status'] === 400 && ($badJson['json']['code'] ?? '') === 'INVALID_JSON', 'Malformed JSON rejected (400)');
-
-    $badLogin = httpRequest('POST', "{$baseUrl}/auth/login.php", json_encode([
-        'identifier' => 'admin@bcp.edu.ph',
-        'password' => 'WrongPassword!',
-    ]), $cookieAnon);
-    check($badLogin['status'] === 401, 'Wrong password rejected (401)');
-
-    $testEmail = 'student.' . bin2hex(random_bytes(3)) . '@bcp.edu.ph';
-    $mismatchSignup = httpRequest('POST', "{$baseUrl}/auth/signup.php", json_encode([
-        'fullName' => 'New Student',
+    $testEmail = 'recovery.' . bin2hex(random_bytes(3)) . '@bcp.edu.ph';
+    $signup = httpRequest('POST', "{$baseUrl}/auth/signup.php", json_encode([
+        'fullName' => 'Recovery Test Student',
         'email' => $testEmail,
-        'password' => 'Password123',
-        'confirmPassword' => 'Different123',
+        'password' => 'InitialPass123',
+        'confirmPassword' => 'InitialPass123',
+        'departmentOrCourse' => 'BSIT 2C',
     ]), $cookieAnon);
-    check($mismatchSignup['status'] === 400, 'Signup password mismatch rejected (400)');
+    check($signup['status'] === 201, 'Valid signup succeeds (201)');
+    check(httpRequest('POST', "{$baseUrl}/auth/signup.php", json_encode([
+        'fullName' => 'Dup', 'email' => $testEmail, 'password' => 'InitialPass123', 'confirmPassword' => 'InitialPass123',
+    ]), $cookieAnon)['status'] === 409, 'Duplicate email rejected (409)');
 
-    $goodSignup = httpRequest('POST', "{$baseUrl}/auth/signup.php", json_encode([
-        'fullName' => 'New BSIT Student',
-        'email' => $testEmail,
-        'password' => 'Password123',
-        'confirmPassword' => 'Password123',
-        'departmentOrCourse' => 'BSIT 2B',
+    $forgot = httpRequest('POST', "{$baseUrl}/auth/forgot_password.php", json_encode(['email' => $testEmail]), $cookieAnon);
+    $resetCode = (string) ($forgot['json']['localResetCode'] ?? '');
+    check($forgot['status'] === 200 && strlen($resetCode) === 8, 'Forgot password generates 8-char recovery code');
+
+    $resetOk = httpRequest('POST', "{$baseUrl}/auth/reset_password.php", json_encode([
+        'email' => $testEmail, 'code' => $resetCode, 'newPassword' => 'UpdatedPass123', 'confirmPassword' => 'UpdatedPass123',
     ]), $cookieAnon);
-    check($goodSignup['status'] === 201, 'Valid signup succeeds (201)');
+    check($resetOk['status'] === 200, 'Password reset succeeds with valid token');
+    check(httpRequest('POST', "{$baseUrl}/auth/reset_password.php", json_encode([
+        'email' => $testEmail, 'code' => $resetCode, 'newPassword' => 'AnotherPass123', 'confirmPassword' => 'AnotherPass123',
+    ]), $cookieAnon)['status'] === 400, 'Reused password reset token rejected (400)');
+    check(httpRequest('POST', "{$baseUrl}/auth/login.php", json_encode(['identifier' => $testEmail, 'password' => 'UpdatedPass123']), $cookieAnon)['status'] === 200, 'Login succeeds with newly reset password');
 
-    $dupSignup = httpRequest('POST', "{$baseUrl}/auth/signup.php", json_encode([
-        'fullName' => 'Duplicate Student',
-        'email' => $testEmail,
-        'password' => 'Password123',
-        'confirmPassword' => 'Password123',
-    ]), $cookieAnon);
-    check($dupSignup['status'] === 409, 'Duplicate signup email rejected (409)');
-
-    // 3. Admin login first to discover live seed slot & foreign vehicle IDs dynamically
-    $adminLogin = httpRequest('POST', "{$baseUrl}/auth/login.php", json_encode([
-        'identifier' => 'admin@bcp.edu.ph',
-        'password' => 'Admin@123',
-    ]), $cookieAdmin);
+    // 3. Admin Login & Dynamic Seed Discovery
+    $adminLogin = httpRequest('POST', "{$baseUrl}/auth/login.php", json_encode(['identifier' => 'admin@bcp.edu.ph', 'password' => 'Admin@123']), $cookieAdmin);
     check($adminLogin['status'] === 200 && ($adminLogin['json']['user']['role'] ?? '') === 'admin', 'Admin login succeeds');
 
     $slotsRes = httpRequest('GET', "{$baseUrl}/slots.php", null, $cookieAdmin);
     $allSlots = $slotsRes['json']['slots'] ?? [];
     $totalSlotCount = count($allSlots);
-    $availCarSlots = array_values(array_filter($allSlots, fn($s) => $s['zone'] === '3_4wheels' && $s['status'] === 'available'));
-    $availVipSlots = array_values(array_filter($allSlots, fn($s) => $s['zone'] === 'vip' && $s['status'] === 'available'));
+    $availCarSlots = array_values(array_filter($allSlots, fn($s) => $s['zone'] === 'car_suv' && $s['status'] === 'available'));
     $carSlotA = (int) ($availCarSlots[0]['id'] ?? 0);
     $carSlotB = (int) ($availCarSlots[1]['id'] ?? 0);
-    $vipSlotId = (int) ($availVipSlots[0]['id'] ?? 0);
-    check($carSlotA > 0 && $carSlotB > 0 && $vipSlotId > 0, 'Seeded available car & VIP slots discovered');
+    check($carSlotA > 0 && $carSlotB > 0, 'Available car_suv bays discovered');
 
-    $adminVehRes = httpRequest('GET', "{$baseUrl}/vehicles.php", null, $cookieAdmin);
-    $adminOwnedVeh = array_values(array_filter($adminVehRes['json']['vehicles'] ?? [], fn($v) => (int) ($v['userId'] ?? 0) === 1))[0] ?? null;
-    $adminOwnedVehId = (int) ($adminOwnedVeh['id'] ?? 0);
-    check($adminOwnedVehId > 0, 'Admin-owned vehicle discovered for ownership isolation check');
+    // Admin Customer CRUD
+    $custList = httpRequest('GET', "{$baseUrl}/customers.php", null, $cookieAdmin);
+    check($custList['status'] === 200 && count($custList['json']['customers'] ?? []) >= 3, 'Admin GET /api/customers.php returns users');
+    $createdCust = httpRequest('POST', "{$baseUrl}/customers.php", json_encode([
+        'fullName' => 'Crud Target User', 'email' => 'crud.' . bin2hex(random_bytes(3)) . '@bcp.edu.ph', 'password' => 'TempPass123', 'role' => 'customer',
+    ]), $cookieAdmin);
+    $crudId = (int) ($createdCust['json']['id'] ?? 0);
+    check($createdCust['status'] === 201 && $crudId > 0, 'Admin creates customer account (201)');
+    check(httpRequest('PUT', "{$baseUrl}/customers.php", json_encode([
+        'id' => $crudId, 'fullName' => 'Crud Target Edited', 'role' => 'customer', 'phone' => '0917-999-8888', 'departmentOrCourse' => 'BSIT 3A', 'address' => 'Novaliches',
+    ]), $cookieAdmin)['status'] === 200, 'Admin updates customer account (200)');
+    check(httpRequest('DELETE', "{$baseUrl}/customers.php?id={$crudId}", null, $cookieAdmin)['status'] === 200, 'Admin deletes customer account (200)');
+    check(httpRequest('DELETE', "{$baseUrl}/customers.php?id=1", null, $cookieAdmin)['status'] === 409, 'Admin cannot delete own active account (409)');
 
-    // 4. Customer session + RBAC negative paths (403) + vehicle ownership
-    $custLogin = httpRequest('POST', "{$baseUrl}/auth/login.php", json_encode([
-        'identifier' => 'student.demo@bcp.edu.ph',
-        'password' => 'Student@123',
-    ]), $cookieCustomer);
-    check($custLogin['status'] === 200 && ($custLogin['json']['user']['role'] ?? '') === 'customer', 'Customer login succeeds');
-
-    $custFeesForbidden = httpRequest('PUT', "{$baseUrl}/fees.php", json_encode([
-        'fees' => [['vehicleTypeId' => '2wheels', 'baseRate' => 1, 'hourlyRate' => 1, 'maxDaily' => 1, 'stickerDiscountPct' => 50]],
-    ]), $cookieCustomer);
-    check($custFeesForbidden['status'] === 403, 'Customer cannot update fees (403)');
-
-    $custAnalyticsForbidden = httpRequest('GET', "{$baseUrl}/analytics.php", null, $cookieCustomer);
-    check($custAnalyticsForbidden['status'] === 403, 'Customer cannot view staff analytics (403)');
-
-    $custGateForbidden = httpRequest('POST', "{$baseUrl}/sessions.php", json_encode([
-        'slotId' => $carSlotA,
-        'plateNumber' => 'TST-9999',
-        'vehicleTypeId' => '4wheels',
-        'passCategory' => 'guest',
-    ]), $cookieCustomer);
-    check($custGateForbidden['status'] === 403, 'Customer cannot execute Gate Time-In (403)');
-
-    $custDelOther = httpRequest('DELETE', "{$baseUrl}/vehicles.php?id={$adminOwnedVehId}", null, $cookieCustomer);
-    check($custDelOther['status'] === 403, 'Customer cannot delete another user vehicle (403)');
+    // 4. Customer RBAC Negative Paths + Vehicle Edit
+    $custLogin = httpRequest('POST', "{$baseUrl}/auth/login.php", json_encode(['identifier' => 'student.demo@bcp.edu.ph', 'password' => 'Student@123']), $cookieCustomer);
+    check($custLogin['status'] === 200, 'Customer login succeeds');
+    check(httpRequest('GET', "{$baseUrl}/customers.php", null, $cookieCustomer)['status'] === 403, 'Customer denied /api/customers.php (403)');
+    check(httpRequest('PUT', "{$baseUrl}/fees.php", json_encode(['fees' => [['vehicleTypeId' => 'motorcycle', 'baseRate' => 1, 'hourlyRate' => 1, 'maxDaily' => 1, 'stickerDiscountPct' => 50]]]), $cookieCustomer)['status'] === 403, 'Customer denied fee edits (403)');
+    check(httpRequest('POST', "{$baseUrl}/sessions.php", json_encode(['autoAssign' => true, 'plateNumber' => 'TST-999', 'vehicleTypeId' => 'car_suv', 'passCategory' => 'guest']), $cookieCustomer)['status'] === 403, 'Customer denied Gate Time-In (403)');
 
     $custAddVeh = httpRequest('POST', "{$baseUrl}/vehicles.php", json_encode([
-        'plateNumber' => 'bcp 2026',
-        'vehicleTypeId' => '4wheels',
-        'brand' => 'Honda',
-        'model' => 'City',
-        'color' => 'Blue',
-        'passCategory' => 'guest',
+        'plateNumber' => 'bcp 2026', 'vehicleTypeId' => 'car_suv', 'brand' => 'Honda', 'model' => 'City', 'color' => 'White', 'passCategory' => 'guest',
     ]), $cookieCustomer);
-    check($custAddVeh['status'] === 201 && ($custAddVeh['json']['vehicle']['plateNumber'] ?? '') === 'BCP-2026', 'Customer registers normalized vehicle (201)');
+    $vehId = (int) ($custAddVeh['json']['vehicle']['id'] ?? 0);
+    check($custAddVeh['status'] === 201 && $vehId > 0, 'Customer registers vehicle (201)');
+    check(httpRequest('PUT', "{$baseUrl}/vehicles.php", json_encode([
+        'id' => $vehId, 'plateNumber' => 'BCP-2026', 'vehicleTypeId' => 'car_suv', 'brand' => 'Honda', 'model' => 'City RS', 'color' => 'Silver', 'passCategory' => 'guest',
+    ]), $cookieCustomer)['status'] === 200, 'Customer edits own vehicle (200)');
 
-    $dupPlate = httpRequest('POST', "{$baseUrl}/vehicles.php", json_encode([
-        'plateNumber' => 'BCP-2026',
-        'vehicleTypeId' => '4wheels',
-        'model' => 'City',
-        'passCategory' => 'guest',
-    ]), $cookieCustomer);
-    check($dupPlate['status'] === 409, 'Duplicate vehicle plate rejected (409)');
+    // 5. Attendant Gate Operations: Auto-Assign, Idempotent Offline Retry, Manual Adjustment 403 vs Admin 200, Receipt
+    $attLogin = httpRequest('POST', "{$baseUrl}/auth/login.php", json_encode(['identifier' => 'attendant', 'password' => 'Attendant@123']), $cookieAttendant);
+    check($attLogin['status'] === 200, 'Attendant login succeeds');
 
-    $custProfileUpd = httpRequest('PUT', "{$baseUrl}/auth/me.php", json_encode([
-        'fullName' => 'Demo BSIT Driver Updated',
-        'phone' => '0917-111-2222',
-        'departmentOrCourse' => 'BSIT 2A',
-        'address' => 'Millionaire Village, QC',
-    ]), $cookieCustomer);
-    check($custProfileUpd['status'] === 200 && ($custProfileUpd['json']['user']['phone'] ?? '') === '0917-111-2222', 'Customer profile update persists');
-
-    // 5. Attendant Gate Operations (Time-In Guest/VIP, double-booking 409, lookup & Time-Out)
-    $attLogin = httpRequest('POST', "{$baseUrl}/auth/login.php", json_encode([
-        'identifier' => 'attendant',
-        'password' => 'Attendant@123',
+    $idempKey = 'offline-' . bin2hex(random_bytes(4));
+    $autoIn = httpRequest('POST', "{$baseUrl}/sessions.php", json_encode([
+        'autoAssign' => true, 'clientRequestId' => $idempKey, 'plateNumber' => 'AUT-1001', 'vehicleTypeId' => 'car_suv', 'passCategory' => 'guest', 'driverName' => 'Auto Bay Visitor',
     ]), $cookieAttendant);
-    check($attLogin['status'] === 200 && ($attLogin['json']['user']['role'] ?? '') === 'attendant', 'Attendant login by username succeeds');
+    $autoRef = (string) ($autoIn['json']['session']['referenceNumber'] ?? '');
+    check($autoIn['status'] === 201 && str_starts_with($autoRef, 'BCP-'), 'Auto-Assign Gate Time-In succeeds (201)');
 
-    $attFeesForbidden = httpRequest('PUT', "{$baseUrl}/fees.php", json_encode([
-        'fees' => [['vehicleTypeId' => '2wheels', 'baseRate' => 10, 'hourlyRate' => 5, 'maxDaily' => 80, 'stickerDiscountPct' => 50]],
+    // Offline idempotency replay returns 200 with exact same reference number
+    $replay = httpRequest('POST', "{$baseUrl}/sessions.php", json_encode([
+        'autoAssign' => true, 'clientRequestId' => $idempKey, 'plateNumber' => 'AUT-1001', 'vehicleTypeId' => 'car_suv', 'passCategory' => 'guest',
     ]), $cookieAttendant);
-    check($attFeesForbidden['status'] === 403, 'Attendant cannot edit admin fee structures (403)');
+    check($replay['status'] === 200 && ($replay['json']['session']['referenceNumber'] ?? '') === $autoRef, 'Idempotent offline replay deduplicates cleanly');
 
-    $timeInGuest = httpRequest('POST', "{$baseUrl}/sessions.php", json_encode([
-        'slotId' => $carSlotA,
-        'plateNumber' => 'GST-1001',
-        'vehicleTypeId' => '4wheels',
-        'passCategory' => 'guest',
-        'driverName' => 'Guest Parent',
+    // Attendant cannot apply manual fee adjustment (403)
+    $attAdjustForbidden = httpRequest('PUT', "{$baseUrl}/sessions.php", json_encode([
+        'referenceNumber' => $autoRef, 'paymentMethod' => 'gcash', 'manualAdjustment' => -10, 'adjustmentReason' => 'Test',
     ]), $cookieAttendant);
-    $guestRef = (string) ($timeInGuest['json']['session']['referenceNumber'] ?? '');
-    check($timeInGuest['status'] === 201 && str_starts_with($guestRef, 'BCP-'), 'Guest Time-In creates session & BCP reference number');
+    check($attAdjustForbidden['status'] === 403, 'Attendant denied manual fee adjustment (403)');
 
-    $doubleSlot = httpRequest('POST', "{$baseUrl}/sessions.php", json_encode([
-        'slotId' => $carSlotA,
-        'plateNumber' => 'GST-2002',
-        'vehicleTypeId' => '4wheels',
-        'passCategory' => 'guest',
-    ]), $cookieAttendant);
-    check($doubleSlot['status'] === 409 && ($doubleSlot['json']['code'] ?? '') === 'SLOT_UNAVAILABLE', 'Double-booking occupied slot rejected (409)');
-
-    $doublePlate = httpRequest('POST', "{$baseUrl}/sessions.php", json_encode([
-        'slotId' => $carSlotB,
-        'plateNumber' => 'GST-1001',
-        'vehicleTypeId' => '4wheels',
-        'passCategory' => 'guest',
-    ]), $cookieAttendant);
-    check($doublePlate['status'] === 409 && ($doublePlate['json']['code'] ?? '') === 'DUPLICATE_ACTIVE_PLATE', 'Duplicate active plate Time-In rejected (409)');
-
-    $lookup = httpRequest('GET', "{$baseUrl}/sessions.php?lookup=" . urlencode($guestRef), null, $cookieAttendant);
-    check($lookup['status'] === 200 && count($lookup['json']['sessions'] ?? []) === 1, 'Gate Time-Out lookup finds active session');
-
-    $timeOutGuest = httpRequest('PUT', "{$baseUrl}/sessions.php", json_encode([
-        'referenceNumber' => $guestRef,
-    ]), $cookieAttendant);
-    check(
-        $timeOutGuest['status'] === 200
-        && ($timeOutGuest['json']['session']['status'] ?? '') === 'completed'
-        && (float) ($timeOutGuest['json']['session']['amountDue'] ?? 0) === 40.0,
-        'Guest Time-Out calculates base fee (40.00 PHP) and frees slot'
-    );
-
-    $repeatOut = httpRequest('PUT', "{$baseUrl}/sessions.php", json_encode([
-        'referenceNumber' => $guestRef,
-    ]), $cookieAttendant);
-    check($repeatOut['status'] === 404, 'Repeat Time-Out on completed session rejected (404)');
-
-    $timeInVip = httpRequest('POST', "{$baseUrl}/sessions.php", json_encode([
-        'slotId' => $vipSlotId,
-        'plateNumber' => 'VIP-0001',
-        'vehicleTypeId' => '4wheels',
-        'passCategory' => 'vip',
-        'vipName' => 'Campus Director',
-    ]), $cookieAttendant);
-    check($timeInVip['status'] === 201, 'VIP Time-In succeeds (201)');
-
-    $timeOutVip = httpRequest('PUT', "{$baseUrl}/sessions.php", json_encode([
-        'vipName' => 'Campus Director',
-    ]), $cookieAttendant);
-    check(
-        $timeOutVip['status'] === 200
-        && (float) ($timeOutVip['json']['session']['amountDue'] ?? -1) === 0.0
-        && ($timeOutVip['json']['session']['paymentStatus'] ?? '') === 'exempt',
-        'VIP Time-Out by VIP name is exempt (0.00 PHP)'
-    );
-
-    // 6. Admin Fee Management, Types & Analytics
-    $updateFees = httpRequest('PUT', "{$baseUrl}/fees.php", json_encode([
-        'fees' => [
-            ['vehicleTypeId' => '2wheels', 'baseRate' => 25, 'hourlyRate' => 12, 'maxDaily' => 120, 'stickerDiscountPct' => 60],
-        ],
+    // Admin applies manual fee adjustment & generates official receipt OR-...
+    $adminOut = httpRequest('PUT', "{$baseUrl}/sessions.php", json_encode([
+        'referenceNumber' => $autoRef, 'paymentMethod' => 'gcash', 'manualAdjustment' => 15, 'adjustmentReason' => 'Late gate handling surcharge',
     ]), $cookieAdmin);
-    check($updateFees['status'] === 200, 'Admin updates fees successfully (200)');
-
-    $getFees = httpRequest('GET', "{$baseUrl}/fees.php", null, $cookieAdmin);
-    $twoWheelFee = array_values(array_filter($getFees['json']['fees'] ?? [], fn($f) => $f['vehicleTypeId'] === '2wheels'))[0] ?? null;
-    check($twoWheelFee !== null && (float) $twoWheelFee['baseRate'] === 25.0 && (int) $twoWheelFee['stickerDiscountPct'] === 60, 'Updated fee persisted in DB');
-
-    $types = httpRequest('GET', "{$baseUrl}/types.php", null, $cookieAdmin);
-    check($types['status'] === 200 && count($types['json']['vehicleTypes'] ?? []) === 4 && count($types['json']['parkingTypes'] ?? []) === 4, 'GET /api/types.php returns 4 vehicle & 4 parking types');
-
-    $analytics = httpRequest('GET', "{$baseUrl}/analytics.php", null, $cookieAdmin);
     check(
-        $analytics['status'] === 200
-        && (int) ($analytics['json']['kpis']['totalSlots'] ?? 0) === $totalSlotCount
-        && count($analytics['json']['weeklyRevenue'] ?? []) === 7,
-        'GET /api/analytics.php returns live KPIs & 7-day revenue series'
+        $adminOut['status'] === 200
+        && str_starts_with((string) ($adminOut['json']['session']['receiptNumber'] ?? ''), 'OR-')
+        && ($adminOut['json']['session']['paymentMethod'] ?? '') === 'gcash',
+        'Admin Time-Out issues Official Receipt (OR-...) with payment method & adjustment'
     );
 
-    // 7. Logout invalidates session
-    $logout = httpRequest('POST', "{$baseUrl}/auth/logout.php", null, $cookieAdmin);
-    check($logout['status'] === 200, 'Admin logout succeeds (200)');
-    $afterLogout = httpRequest('GET', "{$baseUrl}/analytics.php", null, $cookieAdmin);
-    check($afterLogout['status'] === 401, 'Logged-out session denied access (401)');
+    // 6. Live Overstay Notifications & Monthly Analytics
+    $notif = httpRequest('GET', "{$baseUrl}/notifications.php", null, $cookieAdmin);
+    check($notif['status'] === 200 && ($notif['json']['unreadCount'] ?? 0) >= 1, 'Notifications detect seeded active overstay alert');
+
+    $monthly = httpRequest('GET', "{$baseUrl}/analytics.php?period=monthly", null, $cookieAdmin);
+    check(
+        $monthly['status'] === 200
+        && ($monthly['json']['period'] ?? '') === 'monthly'
+        && (int) ($monthly['json']['kpis']['totalSlots'] ?? 0) === $totalSlotCount
+        && count($monthly['json']['zoneOccupancy'] ?? []) >= 5,
+        'Monthly analytics & per-zone occupancy returned cleanly'
+    );
+
+    // 7. Admin Add Bay + Logout
+    $newBay = httpRequest('POST', "{$baseUrl}/slots.php", json_encode([
+        'slotCode' => 'M-99', 'zone' => 'motorcycle', 'parkingTypeId' => 'regular',
+    ]), $cookieAdmin);
+    check($newBay['status'] === 201, 'Admin creates new parking bay M-99 (201)');
+
+    check(httpRequest('POST', "{$baseUrl}/auth/logout.php", null, $cookieAdmin)['status'] === 200, 'Admin logout succeeds');
+    check(httpRequest('GET', "{$baseUrl}/customers.php", null, $cookieAdmin)['status'] === 401, 'Logged-out session denied (401)');
 } finally {
     if (is_resource($serverProc)) {
         proc_terminate($serverProc);

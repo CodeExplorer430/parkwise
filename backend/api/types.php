@@ -7,7 +7,6 @@ require_once __DIR__ . '/../lib/validators.php';
 bootstrapApi(['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']);
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-requireAuth();
 
 function formatVehicleType(array $row): array
 {
@@ -17,6 +16,8 @@ function formatVehicleType(array $row): array
         'description' => (string) ($row['description'] ?? ''),
         'maxHeight' => (float) $row['max_height'],
         'maxLength' => (float) $row['max_length'],
+        'graceMinutes' => (int) ($row['grace_minutes'] ?? 15),
+        'overstayThresholdMinutes' => (int) ($row['overstay_threshold_minutes'] ?? 240),
         'baseRate' => (float) $row['base_rate'],
         'hourlyRate' => (float) $row['hourly_rate'],
         'maxDaily' => (float) $row['max_daily'],
@@ -40,6 +41,7 @@ function formatParkingType(array $row): array
 try {
     $pdo = getDbConnection();
 
+    // GET is public-safe read-only catalog so Landing Page & authenticated portals share live BCP rates
     if ($method === 'GET') {
         $vt = $pdo->query('SELECT * FROM vehicle_types ORDER BY base_rate ASC, id ASC')->fetchAll();
         $pt = $pdo->query('SELECT * FROM parking_types ORDER BY id ASC')->fetchAll();
@@ -60,27 +62,30 @@ try {
             $name = requiredString($data, 'name', 'Vehicle type name', 2, 80);
             $description = optionalString($data, 'description', 255);
             $maxHeight = positiveFloat($data['maxHeight'] ?? 2.0, 'maxHeight');
-            $maxLength = positiveFloat($data['maxLength'] ?? 4.5, 'maxLength');
+            $maxLength = positiveFloat($data['maxLength'] ?? 4.8, 'maxLength');
+            $graceMinutes = max(0, min(180, (int) ($data['graceMinutes'] ?? 15)));
+            $overstay = max(30, min(1440, (int) ($data['overstayThresholdMinutes'] ?? 240)));
             $baseRate = positiveFloat($data['baseRate'] ?? 20, 'baseRate', true);
             $hourlyRate = positiveFloat($data['hourlyRate'] ?? 10, 'hourlyRate', true);
-            $maxDaily = positiveFloat($data['maxDaily'] ?? 150, 'maxDaily', true);
+            $maxDaily = positiveFloat($data['maxDaily'] ?? 120, 'maxDaily', true);
             $discount = max(0, min(100, (int) ($data['stickerDiscountPct'] ?? 50)));
 
             if ($method === 'POST') {
                 $stmt = $pdo->prepare(
-                    'INSERT INTO vehicle_types (id, name, description, max_height, max_length, base_rate, hourly_rate, max_daily, sticker_discount_pct)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                    'INSERT INTO vehicle_types (id, name, description, max_height, max_length, grace_minutes, overstay_threshold_minutes, base_rate, hourly_rate, max_daily, sticker_discount_pct)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                 );
-                $stmt->execute([$id, $name, $description, $maxHeight, $maxLength, $baseRate, $hourlyRate, $maxDaily, $discount]);
+                $stmt->execute([$id, $name, $description, $maxHeight, $maxLength, $graceMinutes, $overstay, $baseRate, $hourlyRate, $maxDaily, $discount]);
                 jsonResponse(['message' => 'Vehicle type created.'], 201);
             }
 
             $stmt = $pdo->prepare(
                 'UPDATE vehicle_types
-                 SET name = ?, description = ?, max_height = ?, max_length = ?, base_rate = ?, hourly_rate = ?, max_daily = ?, sticker_discount_pct = ?
+                 SET name = ?, description = ?, max_height = ?, max_length = ?, grace_minutes = ?,
+                     overstay_threshold_minutes = ?, base_rate = ?, hourly_rate = ?, max_daily = ?, sticker_discount_pct = ?
                  WHERE id = ?'
             );
-            $stmt->execute([$name, $description, $maxHeight, $maxLength, $baseRate, $hourlyRate, $maxDaily, $discount, $id]);
+            $stmt->execute([$name, $description, $maxHeight, $maxLength, $graceMinutes, $overstay, $baseRate, $hourlyRate, $maxDaily, $discount, $id]);
             jsonResponse(['message' => 'Vehicle type updated.']);
         }
 
@@ -90,20 +95,16 @@ try {
             $description = optionalString($data, 'description', 255);
             $availableFor = is_array($data['availableFor'] ?? null)
                 ? implode(',', array_map('strval', $data['availableFor']))
-                : trim((string) ($data['availableFor'] ?? '2wheels,3wheels,4wheels'));
+                : trim((string) ($data['availableFor'] ?? 'bicycle_ebike,motorcycle,car_suv'));
 
             if ($method === 'POST') {
-                $stmt = $pdo->prepare(
-                    'INSERT INTO parking_types (id, name, multiplier, description, available_for) VALUES (?, ?, ?, ?, ?)'
-                );
-                $stmt->execute([$id, $name, $multiplier, $description, $availableFor]);
+                $pdo->prepare('INSERT INTO parking_types (id, name, multiplier, description, available_for) VALUES (?, ?, ?, ?, ?)')
+                    ->execute([$id, $name, $multiplier, $description, $availableFor]);
                 jsonResponse(['message' => 'Parking type created.'], 201);
             }
 
-            $stmt = $pdo->prepare(
-                'UPDATE parking_types SET name = ?, multiplier = ?, description = ?, available_for = ? WHERE id = ?'
-            );
-            $stmt->execute([$name, $multiplier, $description, $availableFor, $id]);
+            $pdo->prepare('UPDATE parking_types SET name = ?, multiplier = ?, description = ?, available_for = ? WHERE id = ?')
+                ->execute([$name, $multiplier, $description, $availableFor, $id]);
             jsonResponse(['message' => 'Parking type updated.']);
         }
 

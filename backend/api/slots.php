@@ -8,7 +8,7 @@ require_once __DIR__ . '/../lib/validators.php';
 bootstrapApi(['GET', 'POST', 'PUT', 'OPTIONS']);
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$user = requireAuth();
+requireAuth();
 
 try {
     $pdo = getDbConnection();
@@ -19,7 +19,8 @@ try {
                        pt.name AS parking_type_name, pt.multiplier,
                        ps.reference_number, ps.plate_number, ps.vehicle_type_id, ps.pass_category,
                        ps.sticker_number, ps.vip_name, ps.driver_name, ps.entry_time,
-                       vt.name AS vehicle_type_name, vt.base_rate, vt.hourly_rate, vt.max_daily, vt.sticker_discount_pct
+                       vt.name AS vehicle_type_name, vt.base_rate, vt.hourly_rate, vt.max_daily,
+                       vt.sticker_discount_pct, vt.grace_minutes, vt.overstay_threshold_minutes
                 FROM parking_slots s
                 JOIN parking_types pt ON pt.id = s.parking_type_id
                 LEFT JOIN parking_sessions ps ON ps.id = s.current_session_id AND ps.status = \'parked\'
@@ -33,13 +34,14 @@ try {
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
-        $rows = $stmt->fetchAll();
 
         $slots = [];
-        foreach ($rows as $row) {
+        foreach ($stmt->fetchAll() as $row) {
             $activeSession = null;
             if ($row['current_session_id'] !== null && $row['reference_number'] !== null) {
                 $durationMinutes = calculateDurationMinutes((string) $row['entry_time']);
+                $graceMinutes = (int) ($row['grace_minutes'] ?? 0);
+                $overstayThreshold = (int) ($row['overstay_threshold_minutes'] ?? 240);
                 $estimatedFee = computeParkingFee(
                     $durationMinutes,
                     (string) $row['pass_category'],
@@ -47,7 +49,8 @@ try {
                     (float) $row['hourly_rate'],
                     (float) $row['max_daily'],
                     (int) $row['sticker_discount_pct'],
-                    (float) $row['multiplier']
+                    (float) $row['multiplier'],
+                    $graceMinutes
                 );
                 $activeSession = [
                     'id' => (int) $row['current_session_id'],
@@ -62,6 +65,8 @@ try {
                     'entryTime' => (string) $row['entry_time'],
                     'durationMinutes' => $durationMinutes,
                     'estimatedFee' => $estimatedFee,
+                    'isOverstay' => $durationMinutes > $overstayThreshold,
+                    'overstayThresholdMinutes' => $overstayThreshold,
                 ];
             }
 
@@ -100,8 +105,8 @@ try {
             jsonError('Cannot change status of an occupied slot. Perform Time-Out first.', 409, 'SLOT_OCCUPIED');
         }
 
-        $upd = $pdo->prepare('UPDATE parking_slots SET status = ?, updated_at = ? WHERE id = ?');
-        $upd->execute([$status, nowTimestamp(), $slotId]);
+        $pdo->prepare('UPDATE parking_slots SET status = ?, updated_at = ? WHERE id = ?')
+            ->execute([$status, nowTimestamp(), $slotId]);
         jsonResponse(['message' => 'Slot status updated successfully.']);
     }
 
@@ -128,11 +133,9 @@ try {
             jsonError('Slot code already exists.', 409, 'DUPLICATE_SLOT');
         }
 
-        $ins = $pdo->prepare(
-            'INSERT INTO parking_slots (slot_code, zone, parking_type_id, status) VALUES (?, ?, ?, ?)'
-        );
-        $ins->execute([$slotCode, $zone, $parkingTypeId, 'available']);
-        jsonResponse(['message' => 'Parking slot created.', 'id' => (int) $pdo->lastInsertId()], 201);
+        $pdo->prepare('INSERT INTO parking_slots (slot_code, zone, parking_type_id, status) VALUES (?, ?, ?, ?)')
+            ->execute([$slotCode, $zone, $parkingTypeId, 'available']);
+        jsonResponse(['message' => 'Parking bay created.', 'id' => (int) $pdo->lastInsertId()], 201);
     }
 
     jsonError('Method not allowed.', 405, 'METHOD_NOT_ALLOWED');

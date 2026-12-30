@@ -1,4 +1,4 @@
--- Isolated SQLite test mirror of database/schema.sql for automated backend integration tests.
+-- Isolated SQLite test mirror of database/schema.sql (Spec 003 realistic BCP campus taxonomy)
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE users (
@@ -15,15 +15,26 @@ CREATE TABLE users (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE password_reset_tokens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE vehicle_types (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   max_height REAL NOT NULL DEFAULT 2.0,
-  max_length REAL NOT NULL DEFAULT 4.5,
+  max_length REAL NOT NULL DEFAULT 4.8,
+  grace_minutes INTEGER NOT NULL DEFAULT 15,
+  overstay_threshold_minutes INTEGER NOT NULL DEFAULT 240,
   base_rate REAL NOT NULL DEFAULT 20.0,
   hourly_rate REAL NOT NULL DEFAULT 10.0,
-  max_daily REAL NOT NULL DEFAULT 150.0,
+  max_daily REAL NOT NULL DEFAULT 120.0,
   sticker_discount_pct INTEGER NOT NULL DEFAULT 50,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -33,7 +44,7 @@ CREATE TABLE parking_types (
   name TEXT NOT NULL,
   multiplier REAL NOT NULL DEFAULT 1.0,
   description TEXT NOT NULL DEFAULT '',
-  available_for TEXT NOT NULL DEFAULT '2wheels,3wheels,4wheels',
+  available_for TEXT NOT NULL DEFAULT 'bicycle_ebike,motorcycle,tricycle_etrike,car_suv,van_service',
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -55,7 +66,7 @@ CREATE TABLE vehicles (
 CREATE TABLE parking_slots (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   slot_code TEXT NOT NULL UNIQUE,
-  zone TEXT NOT NULL CHECK (zone IN ('2wheels', '3_4wheels', '6plus_wheels', 'vip', 'pwd')),
+  zone TEXT NOT NULL CHECK (zone IN ('bicycle_ebike', 'motorcycle', 'tricycle_etrike', 'car_suv', 'van_service', 'vip', 'pwd')),
   parking_type_id TEXT NOT NULL REFERENCES parking_types(id) ON DELETE RESTRICT,
   status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'occupied', 'reserved', 'maintenance')),
   current_session_id INTEGER NULL,
@@ -65,6 +76,8 @@ CREATE TABLE parking_slots (
 CREATE TABLE parking_sessions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   reference_number TEXT NOT NULL UNIQUE,
+  receipt_number TEXT NULL UNIQUE,
+  client_request_id TEXT NULL UNIQUE,
   slot_id INTEGER NOT NULL REFERENCES parking_slots(id) ON DELETE RESTRICT,
   vehicle_id INTEGER NULL REFERENCES vehicles(id) ON DELETE SET NULL,
   plate_number TEXT NOT NULL,
@@ -78,43 +91,55 @@ CREATE TABLE parking_sessions (
   exit_time TEXT NULL,
   duration_minutes INTEGER NULL,
   amount_due REAL NOT NULL DEFAULT 0.0,
+  manual_adjustment REAL NOT NULL DEFAULT 0.0,
+  adjustment_reason TEXT NOT NULL DEFAULT '',
+  payment_method TEXT NOT NULL DEFAULT 'cash' CHECK (payment_method IN ('cash', 'gcash', 'maya', 'exempt')),
   payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'paid', 'exempt')),
   status TEXT NOT NULL DEFAULT 'parked' CHECK (status IN ('parked', 'completed')),
   notes TEXT NOT NULL DEFAULT ''
 );
 
 INSERT INTO users (id, full_name, username, email, password_hash, role, phone, department_or_course, address) VALUES
-  (1, 'Campus Parking Administrator', 'admin', 'admin@bcp.edu.ph',
+  (1, 'Engr. Roberto Mendoza', 'admin', 'admin@bcp.edu.ph',
    '$2y$12$86ni5ncS8c6SthKmjtxpuOJgi6AQ/zpZEUU3uEqaABb2a3GbQwmBS', 'admin',
-   '0917-000-0001', 'Campus Security & Facilities Office', 'BCP Millionaire''s Village Campus'),
-  (2, 'Gate Attendant (Main Gate)', 'attendant', 'attendant@bcp.edu.ph',
+   '0917-512-0101', 'Campus Security & Facilities Office', 'BCP Millionaire''s Village Campus'),
+  (2, 'Marco Villanueva', 'attendant', 'attendant@bcp.edu.ph',
    '$2y$12$uBsHIydKujIfpYyILkRW4egGQn.0r7NEW.LsFxwvOv0Cv6pVI4ORy', 'attendant',
-   '0917-000-0002', 'Main Gate Parking Operations', 'BCP Millionaire''s Village Campus'),
-  (3, 'Demo BSIT Driver', 'student_demo', 'student.demo@bcp.edu.ph',
+   '0917-512-0102', 'Main Gate Operations', 'Brgy. San Agustin, Novaliches, QC'),
+  (3, 'Paolo Santos', 'student_demo', 'student.demo@bcp.edu.ph',
    '$2y$12$wBeZZ.CfCG9T.ed25C2veexheAWTBXSxN4GId0WTpu58C3akQ7mTe', 'customer',
-   '0917-000-0003', 'BSIT 2nd Year', 'Novaliches, QC');
+   '0917-845-2210', 'BSIT 2nd Year', 'Novaliches, QC');
 
-INSERT INTO vehicle_types (id, name, description, max_height, max_length, base_rate, hourly_rate, max_daily, sticker_discount_pct) VALUES
-  ('2wheels', '2 Wheels (Motorcycle / Scooter)', 'Motorcycles and scooters', 1.6, 2.5, 20.0, 10.0, 100.0, 50),
-  ('3wheels', '3 Wheels (Tricycle / E-Trike)', 'Tricycles and e-trikes', 2.0, 3.2, 30.0, 15.0, 150.0, 50),
-  ('4wheels', '4 Wheels (Car / SUV / Van)', 'Cars, SUVs, vans', 2.2, 5.2, 40.0, 20.0, 250.0, 50),
-  ('6plus_wheels', '6+ Wheels (Truck / Bus / Delivery)', 'Trucks and buses', 4.5, 12.0, 80.0, 40.0, 500.0, 25);
+INSERT INTO vehicle_types (id, name, description, max_height, max_length, grace_minutes, overstay_threshold_minutes, base_rate, hourly_rate, max_daily, sticker_discount_pct) VALUES
+  ('bicycle_ebike', 'Bicycle / E-Bike', 'Campus bikes & e-bikes', 1.5, 2.1, 60, 480, 5.0, 5.0, 20.0, 100),
+  ('motorcycle', 'Motorcycle / Scooter (2 Wheels)', 'Commuter motorcycles', 1.6, 2.4, 15, 240, 20.0, 10.0, 80.0, 50),
+  ('tricycle_etrike', 'Tricycle / E-Trike (3 Wheels)', 'Drop-off tricycles', 2.0, 3.1, 15, 180, 25.0, 15.0, 120.0, 50),
+  ('car_suv', 'Car / Sedan / SUV (4 Wheels)', 'Private cars & SUVs', 2.15, 5.1, 15, 240, 40.0, 20.0, 220.0, 50),
+  ('van_service', 'School Service / Utility Van', 'School shuttles & vans', 2.45, 5.6, 30, 240, 60.0, 25.0, 300.0, 50);
 
 INSERT INTO parking_types (id, name, multiplier, description, available_for) VALUES
-  ('regular', 'Regular Campus Bay', 1.0, 'Standard campus bay', '2wheels,3wheels,4wheels,6plus_wheels'),
-  ('sticker', 'BCP Sticker Bay', 1.0, 'Registered BCP sticker bay', '2wheels,3wheels,4wheels'),
-  ('vip', 'VIP / Official Bay', 1.5, 'Reserved VIP bay', '4wheels'),
-  ('pwd', 'PWD Accessible Bay', 1.0, 'Accessible PWD bay', '3wheels,4wheels');
+  ('regular', 'Regular Campus Bay', 1.0, 'Standard campus bay', 'bicycle_ebike,motorcycle,tricycle_etrike,car_suv,van_service'),
+  ('sticker', 'BCP Sticker Bay', 1.0, 'Registered BCP sticker bay', 'bicycle_ebike,motorcycle,car_suv'),
+  ('vip', 'VIP / Official Bay', 1.5, 'Reserved VIP bay', 'car_suv,van_service'),
+  ('pwd', 'PWD Accessible Bay', 1.0, 'Accessible PWD bay', 'tricycle_etrike,car_suv');
 
 INSERT INTO parking_slots (slot_code, zone, parking_type_id, status) VALUES
-  ('M-01', '2wheels', 'sticker', 'available'),
-  ('M-02', '2wheels', 'regular', 'available'),
-  ('C-01', '3_4wheels', 'sticker', 'available'),
-  ('C-02', '3_4wheels', 'regular', 'available'),
-  ('T-01', '6plus_wheels', 'regular', 'available'),
+  ('B-01', 'bicycle_ebike', 'sticker', 'available'),
+  ('M-01', 'motorcycle', 'sticker', 'available'),
+  ('M-02', 'motorcycle', 'regular', 'available'),
+  ('T-01', 'tricycle_etrike', 'regular', 'available'),
+  ('C-01', 'car_suv', 'sticker', 'available'),
+  ('C-02', 'car_suv', 'regular', 'available'),
+  ('C-03', 'car_suv', 'regular', 'available'),
+  ('S-01', 'van_service', 'regular', 'available'),
   ('VIP-01', 'vip', 'vip', 'available'),
   ('PWD-01', 'pwd', 'pwd', 'available');
 
 INSERT INTO vehicles (id, user_id, plate_number, vehicle_type_id, brand, model, color, pass_category, sticker_number, vip_code, owner_name) VALUES
-  (1, 3, 'NGA-4821', '2wheels', 'Honda', 'Click 125i', 'Black', 'sticker', 'BCP-STK-014', NULL, 'Demo BSIT Driver'),
-  (2, 1, 'VIP-0001', '4wheels', 'Toyota', 'Fortuner', 'White', 'vip', NULL, 'BCP-VIP-001', 'Campus Director');
+  (1, 3, 'D2K-841', 'motorcycle', 'Honda', 'Click 125i', 'Matte Black', 'sticker', 'BCP-MV-2026-0104', NULL, 'Paolo Santos'),
+  (2, 1, 'VIP-0001', 'car_suv', 'Toyota', 'Fortuner', 'White Pearl', 'vip', NULL, 'BCP-VIP-001', 'Dr. Maria Reyes');
+
+-- Seed 1 active overstay session (>5 hours ago) for notifications verification
+INSERT INTO parking_sessions (id, reference_number, slot_id, plate_number, vehicle_type_id, pass_category, driver_name, attendant_id, entry_time, status, payment_status) VALUES
+  (1, 'BCP-20261230-OVR1', 7, 'OVR-5555', 'car_suv', 'guest', 'Overstay Guest', 2, datetime('now', '-320 minutes'), 'parked', 'unpaid');
+UPDATE parking_slots SET status = 'occupied', current_session_id = 1 WHERE slot_code = 'C-03';

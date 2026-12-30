@@ -6,8 +6,10 @@ declare(strict_types=1);
  */
 
 const VALID_PASS_CATEGORIES = ['guest', 'sticker', 'vip'];
-const VALID_SLOT_ZONES = ['2wheels', '3_4wheels', '6plus_wheels', 'vip', 'pwd'];
+const VALID_SLOT_ZONES = ['bicycle_ebike', 'motorcycle', 'tricycle_etrike', 'car_suv', 'van_service', 'vip', 'pwd'];
 const VALID_SLOT_STATUSES = ['available', 'occupied', 'reserved', 'maintenance'];
+const VALID_PAYMENT_METHODS = ['cash', 'gcash', 'maya', 'exempt'];
+const VALID_USER_ROLES = ['admin', 'attendant', 'customer'];
 
 function normalizePlateNumber(string $plate): string
 {
@@ -38,6 +40,11 @@ function isValidZone(string $zone): bool
 function isValidSlotStatus(string $status): bool
 {
     return in_array($status, VALID_SLOT_STATUSES, true);
+}
+
+function isValidPaymentMethod(string $method): bool
+{
+    return in_array($method, VALID_PAYMENT_METHODS, true);
 }
 
 function requiredString(array $data, string $key, string $label, int $minLen = 1, int $maxLen = 160): string

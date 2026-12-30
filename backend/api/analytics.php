@@ -11,65 +11,84 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
 
 requireRole(['admin', 'attendant']);
 
+$period = (string) ($_GET['period'] ?? 'weekly');
+if (!in_array($period, ['daily', 'weekly', 'monthly'], true)) {
+    $period = 'weekly';
+}
+$daysBack = match ($period) {
+    'daily' => 1,
+    'monthly' => 30,
+    default => 7,
+};
+
 try {
     $pdo = getDbConnection();
 
-    // 1. Slot occupancy counts
-    $slotRows = $pdo->query('SELECT status FROM parking_slots')->fetchAll();
+    // 1. Slot & zone occupancy counts
+    $slotRows = $pdo->query('SELECT id, slot_code, zone, status FROM parking_slots')->fetchAll();
     $totalSlots = count($slotRows);
     $occupiedSlots = 0;
     $availableSlots = 0;
+    $zoneMap = [];
     foreach ($slotRows as $row) {
+        $zone = (string) $row['zone'];
+        if (!isset($zoneMap[$zone])) {
+            $zoneMap[$zone] = ['zone' => $zone, 'total' => 0, 'occupied' => 0, 'available' => 0, 'occupancyRate' => 0.0];
+        }
+        $zoneMap[$zone]['total']++;
         if ($row['status'] === 'occupied') {
             $occupiedSlots++;
+            $zoneMap[$zone]['occupied']++;
         } elseif ($row['status'] === 'available') {
             $availableSlots++;
+            $zoneMap[$zone]['available']++;
         }
     }
+    foreach ($zoneMap as &$z) {
+        $z['occupancyRate'] = $z['total'] > 0 ? round(($z['occupied'] / $z['total']) * 100, 1) : 0.0;
+    }
+    unset($z);
     $occupancyRate = $totalSlots > 0 ? round(($occupiedSlots / $totalSlots) * 100, 1) : 0.0;
 
-    // 2. Session aggregations in PHP for 100% parity between MySQL, MariaDB, and SQLite
+    // 2. Session aggregations in PHP for MySQL/MariaDB/SQLite parity
     $sessions = $pdo->query(
-        'SELECT pass_category, entry_time, exit_time, duration_minutes, amount_due, status
-         FROM parking_sessions'
+        'SELECT ps.pass_category, ps.entry_time, ps.exit_time, ps.duration_minutes, ps.amount_due, ps.status, ps.payment_method,
+                s.slot_code, s.zone
+         FROM parking_sessions ps
+         JOIN parking_slots s ON s.id = ps.slot_id'
     )->fetchAll();
 
     $todayStr = date('Y-m-d');
+    $cutoffTs = strtotime("-{$daysBack} days");
     $todayRevenue = 0.0;
+    $periodRevenue = 0.0;
     $totalCompletedDuration = 0;
     $completedCount = 0;
     $activeVehicles = 0;
 
-    // Prepare last 7 days buckets
-    $weeklyMap = [];
-    for ($i = 6; $i >= 0; $i--) {
+    $seriesMap = [];
+    for ($i = $daysBack - 1; $i >= 0; $i--) {
         $ts = strtotime("-{$i} days");
         $dateKey = date('Y-m-d', $ts);
-        $weeklyMap[$dateKey] = [
-            'date' => date('D', $ts),
+        $seriesMap[$dateKey] = [
+            'date' => $daysBack <= 7 ? date('D', $ts) : date('M j', $ts),
             'fullDate' => $dateKey,
             'revenue' => 0.0,
             'sessions' => 0,
         ];
     }
 
-    // Prepare 4-hour buckets for campus operating hours
     $hourBuckets = [
-        '06:00' => 0,
-        '09:00' => 0,
-        '12:00' => 0,
-        '15:00' => 0,
-        '18:00' => 0,
-        '21:00' => 0,
+        '06:00' => 0, '09:00' => 0, '12:00' => 0,
+        '15:00' => 0, '18:00' => 0, '21:00' => 0,
     ];
-
-    $passCounts = [
-        'guest' => 0,
-        'sticker' => 0,
-        'vip' => 0,
-    ];
+    $passCounts = ['guest' => 0, 'sticker' => 0, 'vip' => 0];
+    $bayCounts = [];
 
     foreach ($sessions as $s) {
+        $slotCode = (string) $s['slot_code'];
+        $bayCounts[$slotCode] = ($bayCounts[$slotCode] ?? 0) + 1;
+
         $cat = (string) $s['pass_category'];
         if (isset($passCounts[$cat])) {
             $passCounts[$cat]++;
@@ -83,10 +102,10 @@ try {
         }
 
         $entryTs = strtotime((string) $s['entry_time']);
-        if ($entryTs !== false) {
+        if ($entryTs !== false && $entryTs >= $cutoffTs) {
             $entryDate = date('Y-m-d', $entryTs);
-            if (isset($weeklyMap[$entryDate])) {
-                $weeklyMap[$entryDate]['sessions']++;
+            if (isset($seriesMap[$entryDate])) {
+                $seriesMap[$entryDate]['sessions']++;
             }
             $hour = (int) date('G', $entryTs);
             if ($hour < 9) {
@@ -112,27 +131,30 @@ try {
                 if ($exitDate === $todayStr) {
                     $todayRevenue += $amt;
                 }
-                if (isset($weeklyMap[$exitDate])) {
-                    $weeklyMap[$exitDate]['revenue'] = round($weeklyMap[$exitDate]['revenue'] + $amt, 2);
+                if ($exitTs >= $cutoffTs) {
+                    $periodRevenue += $amt;
+                }
+                if (isset($seriesMap[$exitDate])) {
+                    $seriesMap[$exitDate]['revenue'] = round($seriesMap[$exitDate]['revenue'] + $amt, 2);
                 }
             }
         }
     }
 
-    $avgDurationHours = $completedCount > 0 ? round(($totalCompletedDuration / $completedCount) / 60, 1) : 0.0;
+    arsort($bayCounts);
+    $topBays = [];
+    foreach (array_slice($bayCounts, 0, 8, true) as $code => $cnt) {
+        $topBays[] = ['slotCode' => $code, 'sessions' => $cnt];
+    }
 
+    $avgDurationHours = $completedCount > 0 ? round(($totalCompletedDuration / $completedCount) / 60, 1) : 0.0;
     $hourlyUsage = [];
     foreach ($hourBuckets as $label => $count) {
         $hourlyUsage[] = ['hour' => $label, 'usage' => $count];
     }
 
-    $passDistribution = [
-        ['name' => 'Guest (No Sticker)', 'key' => 'guest', 'value' => $passCounts['guest']],
-        ['name' => 'With BCP Sticker', 'key' => 'sticker', 'value' => $passCounts['sticker']],
-        ['name' => 'VIP Pass', 'key' => 'vip', 'value' => $passCounts['vip']],
-    ];
-
     jsonResponse([
+        'period' => $period,
         'kpis' => [
             'activeVehicles' => $activeVehicles,
             'availableSlots' => $availableSlots,
@@ -140,12 +162,19 @@ try {
             'totalSlots' => $totalSlots,
             'occupancyRate' => $occupancyRate,
             'todayRevenue' => round($todayRevenue, 2),
+            'periodRevenue' => round($periodRevenue, 2),
             'avgDurationHours' => $avgDurationHours,
             'totalSessions' => count($sessions),
         ],
-        'weeklyRevenue' => array_values($weeklyMap),
+        'weeklyRevenue' => array_values($seriesMap),
         'hourlyUsage' => $hourlyUsage,
-        'passDistribution' => $passDistribution,
+        'passDistribution' => [
+            ['name' => 'Guest (No Sticker)', 'key' => 'guest', 'value' => $passCounts['guest']],
+            ['name' => 'With BCP Sticker', 'key' => 'sticker', 'value' => $passCounts['sticker']],
+            ['name' => 'VIP Pass', 'key' => 'vip', 'value' => $passCounts['vip']],
+        ],
+        'zoneOccupancy' => array_values($zoneMap),
+        'topBays' => $topBays,
     ]);
 } catch (PDOException $e) {
     jsonError('Failed to compute campus analytics.', 500, 'INTERNAL_ERROR');

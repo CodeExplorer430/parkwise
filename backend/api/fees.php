@@ -14,6 +14,8 @@ function formatFeeRow(array $row): array
     return [
         'vehicleTypeId' => (string) $row['id'],
         'vehicleTypeName' => (string) $row['name'],
+        'graceMinutes' => (int) ($row['grace_minutes'] ?? 15),
+        'overstayThresholdMinutes' => (int) ($row['overstay_threshold_minutes'] ?? 240),
         'baseRate' => (float) $row['base_rate'],
         'hourlyRate' => (float) $row['hourly_rate'],
         'maxDaily' => (float) $row['max_daily'],
@@ -26,7 +28,7 @@ try {
 
     if ($method === 'GET') {
         $stmt = $pdo->query(
-            'SELECT id, name, base_rate, hourly_rate, max_daily, sticker_discount_pct
+            'SELECT id, name, grace_minutes, overstay_threshold_minutes, base_rate, hourly_rate, max_daily, sticker_discount_pct
              FROM vehicle_types ORDER BY base_rate ASC, id ASC'
         );
         jsonResponse(['fees' => array_map('formatFeeRow', $stmt->fetchAll())]);
@@ -44,7 +46,7 @@ try {
         try {
             $stmt = $pdo->prepare(
                 'UPDATE vehicle_types
-                 SET base_rate = ?, hourly_rate = ?, max_daily = ?, sticker_discount_pct = ?
+                 SET grace_minutes = ?, overstay_threshold_minutes = ?, base_rate = ?, hourly_rate = ?, max_daily = ?, sticker_discount_pct = ?
                  WHERE id = ?'
             );
 
@@ -58,6 +60,8 @@ try {
                     $pdo->rollBack();
                     jsonError('vehicleTypeId is required for every fee item.', 400, 'VALIDATION_ERROR');
                 }
+                $grace = max(0, min(180, (int) ($item['graceMinutes'] ?? 15)));
+                $overstay = max(30, min(1440, (int) ($item['overstayThresholdMinutes'] ?? 240)));
                 $baseRate = positiveFloat($item['baseRate'] ?? null, 'baseRate', true);
                 $hourlyRate = positiveFloat($item['hourlyRate'] ?? null, 'hourlyRate', true);
                 $maxDaily = positiveFloat($item['maxDaily'] ?? null, 'maxDaily', true);
@@ -67,7 +71,7 @@ try {
                     jsonError('stickerDiscountPct must be between 0 and 100.', 400, 'VALIDATION_ERROR');
                 }
 
-                $stmt->execute([$baseRate, $hourlyRate, $maxDaily, $discount, $id]);
+                $stmt->execute([$grace, $overstay, $baseRate, $hourlyRate, $maxDaily, $discount, $id]);
             }
 
             $pdo->commit();
@@ -79,7 +83,7 @@ try {
         }
 
         $updated = $pdo->query(
-            'SELECT id, name, base_rate, hourly_rate, max_daily, sticker_discount_pct
+            'SELECT id, name, grace_minutes, overstay_threshold_minutes, base_rate, hourly_rate, max_daily, sticker_discount_pct
              FROM vehicle_types ORDER BY base_rate ASC, id ASC'
         );
         jsonResponse([

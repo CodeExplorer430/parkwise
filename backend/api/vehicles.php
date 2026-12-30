@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../lib/validators.php';
 
-bootstrapApi(['GET', 'POST', 'DELETE', 'OPTIONS']);
+bootstrapApi(['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']);
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $user = requireAuth();
@@ -37,20 +37,22 @@ try {
                 FROM vehicles v
                 JOIN vehicle_types vt ON vt.id = v.vehicle_type_id';
         $params = [];
+        $userIdFilter = (int) ($_GET['userId'] ?? 0);
         if (!$isStaff) {
             $sql .= ' WHERE v.user_id = ?';
             $params[] = (int) $user['id'];
+        } elseif ($userIdFilter > 0) {
+            $sql .= ' WHERE v.user_id = ?';
+            $params[] = $userIdFilter;
         }
         $sql .= ' ORDER BY v.created_at DESC, v.id DESC';
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
-        $rows = $stmt->fetchAll();
-
-        jsonResponse(['vehicles' => array_map('formatVehicleRow', $rows)]);
+        jsonResponse(['vehicles' => array_map('formatVehicleRow', $stmt->fetchAll())]);
     }
 
-    if ($method === 'POST') {
+    if ($method === 'POST' || $method === 'PUT') {
         $data = readJsonBody();
         $plate = normalizePlateNumber((string) ($data['plateNumber'] ?? ''));
         if (!isValidPlateNumber($plate)) {
@@ -58,10 +60,9 @@ try {
         }
 
         $vehicleTypeId = requiredString($data, 'vehicleTypeId', 'Vehicle type', 2, 32);
-        $typeStmt = $pdo->prepare('SELECT id, name FROM vehicle_types WHERE id = ? LIMIT 1');
+        $typeStmt = $pdo->prepare('SELECT id FROM vehicle_types WHERE id = ? LIMIT 1');
         $typeStmt->execute([$vehicleTypeId]);
-        $typeRow = $typeStmt->fetch();
-        if (!$typeRow) {
+        if (!$typeStmt->fetch()) {
             jsonError('Invalid vehicle type selected.', 400, 'INVALID_VEHICLE_TYPE', ['field' => 'vehicleTypeId']);
         }
 
@@ -72,10 +73,8 @@ try {
         if (!isValidPassCategory($passCategory)) {
             jsonError('Invalid pass category.', 400, 'VALIDATION_ERROR', ['field' => 'passCategory']);
         }
-
-        // Customers cannot self-assign VIP status; only staff can register VIP vehicles
         if (!$isStaff && $passCategory === 'vip') {
-            jsonError('Only campus staff may register VIP pass vehicles.', 403, 'FORBIDDEN');
+            jsonError('Only campus staff may assign VIP pass vehicles.', 403, 'FORBIDDEN');
         }
 
         $stickerNumber = optionalString($data, 'stickerNumber', 40);
@@ -83,51 +82,78 @@ try {
         if ($passCategory === 'sticker' && $stickerNumber === '') {
             jsonError('Sticker number is required for BCP Sticker vehicles.', 400, 'VALIDATION_ERROR', ['field' => 'stickerNumber']);
         }
-
         $ownerName = optionalString($data, 'ownerName', 120);
         if ($ownerName === '') {
             $ownerName = (string) $user['fullName'];
         }
-        $ownerUserId = $isStaff && array_key_exists('userId', $data) && $data['userId'] !== null
-            ? (int) $data['userId']
-            : (int) $user['id'];
 
-        $dupStmt = $pdo->prepare('SELECT id FROM vehicles WHERE UPPER(plate_number) = UPPER(?) LIMIT 1');
-        $dupStmt->execute([$plate]);
-        if ($dupStmt->fetch()) {
-            jsonError('A vehicle with this plate number is already registered.', 409, 'DUPLICATE_PLATE');
+        if ($method === 'POST') {
+            $ownerUserId = $isStaff && array_key_exists('userId', $data) && $data['userId'] !== null
+                ? (int) $data['userId']
+                : (int) $user['id'];
+
+            $dupStmt = $pdo->prepare('SELECT id FROM vehicles WHERE UPPER(plate_number) = UPPER(?) LIMIT 1');
+            $dupStmt->execute([$plate]);
+            if ($dupStmt->fetch()) {
+                jsonError('A vehicle with this plate number is already registered.', 409, 'DUPLICATE_PLATE');
+            }
+
+            $insert = $pdo->prepare(
+                'INSERT INTO vehicles (user_id, plate_number, vehicle_type_id, brand, model, color, pass_category, sticker_number, vip_code, owner_name)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $insert->execute([
+                $ownerUserId, $plate, $vehicleTypeId, $brand, $model, $color, $passCategory,
+                $stickerNumber !== '' ? $stickerNumber : null,
+                $vipCode !== '' ? $vipCode : null,
+                $ownerName,
+            ]);
+            $id = (int) $pdo->lastInsertId();
+            $status = 201;
+            $msg = 'Vehicle registered successfully.';
+        } else {
+            $id = (int) ($data['id'] ?? 0);
+            if ($id <= 0) {
+                jsonError('Valid vehicle id is required.', 400, 'VALIDATION_ERROR');
+            }
+            $check = $pdo->prepare('SELECT id, user_id FROM vehicles WHERE id = ? LIMIT 1');
+            $check->execute([$id]);
+            $existing = $check->fetch();
+            if (!$existing) {
+                jsonError('Vehicle not found.', 404, 'NOT_FOUND');
+            }
+            if (!$isStaff && (int) $existing['user_id'] !== (int) $user['id']) {
+                jsonError('You can only edit your own registered vehicles.', 403, 'FORBIDDEN');
+            }
+            $dupStmt = $pdo->prepare('SELECT id FROM vehicles WHERE UPPER(plate_number) = UPPER(?) AND id <> ? LIMIT 1');
+            $dupStmt->execute([$plate, $id]);
+            if ($dupStmt->fetch()) {
+                jsonError('Another vehicle already uses this plate number.', 409, 'DUPLICATE_PLATE');
+            }
+
+            $upd = $pdo->prepare(
+                'UPDATE vehicles
+                 SET plate_number = ?, vehicle_type_id = ?, brand = ?, model = ?, color = ?,
+                     pass_category = ?, sticker_number = ?, vip_code = ?, owner_name = ?
+                 WHERE id = ?'
+            );
+            $upd->execute([
+                $plate, $vehicleTypeId, $brand, $model, $color, $passCategory,
+                $stickerNumber !== '' ? $stickerNumber : null,
+                $vipCode !== '' ? $vipCode : null,
+                $ownerName, $id,
+            ]);
+            $status = 200;
+            $msg = 'Vehicle updated successfully.';
         }
 
-        $insert = $pdo->prepare(
-            'INSERT INTO vehicles (user_id, plate_number, vehicle_type_id, brand, model, color, pass_category, sticker_number, vip_code, owner_name)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        );
-        $insert->execute([
-            $ownerUserId,
-            $plate,
-            $vehicleTypeId,
-            $brand,
-            $model,
-            $color,
-            $passCategory,
-            $stickerNumber !== '' ? $stickerNumber : null,
-            $vipCode !== '' ? $vipCode : null,
-            $ownerName,
-        ]);
-
-        $id = (int) $pdo->lastInsertId();
         $fetch = $pdo->prepare(
             'SELECT v.*, vt.name AS vehicle_type_name
-             FROM vehicles v
-             JOIN vehicle_types vt ON vt.id = v.vehicle_type_id
+             FROM vehicles v JOIN vehicle_types vt ON vt.id = v.vehicle_type_id
              WHERE v.id = ? LIMIT 1'
         );
         $fetch->execute([$id]);
-
-        jsonResponse([
-            'message' => 'Vehicle registered successfully.',
-            'vehicle' => formatVehicleRow($fetch->fetch()),
-        ], 201);
+        jsonResponse(['message' => $msg, 'vehicle' => formatVehicleRow($fetch->fetch())], $status);
     }
 
     if ($method === 'DELETE') {
@@ -135,7 +161,6 @@ try {
         if ($id <= 0) {
             jsonError('Valid vehicle id is required.', 400, 'VALIDATION_ERROR');
         }
-
         $check = $pdo->prepare('SELECT id, user_id FROM vehicles WHERE id = ? LIMIT 1');
         $check->execute([$id]);
         $existing = $check->fetch();
@@ -145,9 +170,7 @@ try {
         if (!$isStaff && (int) $existing['user_id'] !== (int) $user['id']) {
             jsonError('You can only delete your own registered vehicles.', 403, 'FORBIDDEN');
         }
-
-        $del = $pdo->prepare('DELETE FROM vehicles WHERE id = ?');
-        $del->execute([$id]);
+        $pdo->prepare('DELETE FROM vehicles WHERE id = ?')->execute([$id]);
         jsonResponse(['message' => 'Vehicle removed successfully.']);
     }
 

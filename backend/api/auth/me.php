@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../config/bootstrap.php';
 require_once __DIR__ . '/../../lib/validators.php';
 
-bootstrapApi(['GET', 'PUT', 'OPTIONS']);
+bootstrapApi(['GET', 'PUT', 'DELETE', 'OPTIONS']);
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -66,6 +66,35 @@ if ($method === 'PUT') {
         ]);
     } catch (PDOException $e) {
         jsonError('Unable to update profile.', 500, 'INTERNAL_ERROR');
+    }
+}
+
+if ($method === 'DELETE') {
+    $sessionUser = requireAuth();
+    if ($sessionUser['role'] === 'admin') {
+        jsonError('Administrator accounts cannot self-delete. Contact another admin.', 403, 'FORBIDDEN');
+    }
+    $data = readJsonBody();
+    $password = (string) ($data['password'] ?? '');
+    if ($password === '') {
+        jsonError('Current password is required to delete your account.', 400, 'VALIDATION_ERROR');
+    }
+
+    try {
+        $pdo = getDbConnection();
+        $stmt = $pdo->prepare('SELECT password_hash FROM users WHERE id = ? LIMIT 1');
+        $stmt->execute([(int) $sessionUser['id']]);
+        $row = $stmt->fetch();
+        if (!$row || !password_verify($password, (string) $row['password_hash'])) {
+            jsonError('Incorrect password confirmation.', 401, 'INVALID_CREDENTIALS');
+        }
+
+        $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([(int) $sessionUser['id']]);
+        $_SESSION = [];
+        session_destroy();
+        jsonResponse(['message' => 'Account deleted successfully.']);
+    } catch (PDOException $e) {
+        jsonError('Unable to delete account.', 500, 'INTERNAL_ERROR');
     }
 }
 
