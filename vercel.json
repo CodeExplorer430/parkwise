@@ -6,7 +6,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://parkwise-api.onrender.com/api/:path*"
+      "destination": "https://parkwise-api-cyd2.onrender.com/api/:path*"
     },
     {
       "source": "/((?!api/|assets/|fonts/|images/|manifest\\.webmanifest|sw\\.js|bcp-logo\\.png|favicon\\.ico).*)",

@@ -3,6 +3,9 @@
 **Bestlink College of the Philippines (BCP) — Millionaire's Village Campus**  
 *Lot 762, cor. Topaz St. & Sapphire St., Millionaire's Village, Brgy. San Agustin, Novaliches, Quezon City*
 
+> **Live Demo (Free-Tier Cloud):** [https://parkwise-bcp.vercel.app](https://parkwise-bcp.vercel.app)  
+> **Backend API Health:** [https://parkwise-api-cyd2.onrender.com/api/health.php](https://parkwise-api-cyd2.onrender.com/api/health.php) *(Render Free Singapore + TiDB Cloud Serverless Singapore — first request after 15m idle wakes in ~20–30s)*
+
 ParkWise is a full-stack campus parking management system built with **React 18, TypeScript, Vite 5, Tailwind CSS, and shadcn/ui** on the frontend and zero-dependency **vanilla PHP 8+ PDO + MySQL/MariaDB** on the backend. Designed for daylight gate-booth readability, WCAG 2.2 Level AA accessibility, and zero-cloud local dependability across **Docker Compose**, **XAMPP Control Panel**, **WAMP**, **LAMP**, **Laragon**, **Laravel Herd**, **Laravel Sail**, and **DDEV**.
 
 ---

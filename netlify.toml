@@ -5,7 +5,7 @@
 # Same-origin proxy to Render Free PHP API (keeps PARKWISE_SESSID cookies first-party)
 [[redirects]]
   from = "/api/*"
-  to = "https://parkwise-api.onrender.com/api/:splat"
+  to = "https://parkwise-api-cyd2.onrender.com/api/:splat"
   status = 200
   force = true
 

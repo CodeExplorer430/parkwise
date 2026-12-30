@@ -3,8 +3,8 @@ set -euo pipefail
 
 # ParkWise Render Free-Tier Keepalive Ping Script
 # Usage:
-#   bash scripts/render-keepalive.sh https://parkwise-api.onrender.com/api/health.php
-#   RENDER_HEALTH_URL=https://parkwise-api.onrender.com/api/health.php bash scripts/render-keepalive.sh
+#   bash scripts/render-keepalive.sh https://parkwise-api-cyd2.onrender.com/api/health.php
+#   RENDER_HEALTH_URL=https://parkwise-api-cyd2.onrender.com/api/health.php bash scripts/render-keepalive.sh
 
 HEALTH_URL="${1:-${RENDER_HEALTH_URL:-}}"
 if [[ -z "$HEALTH_URL" ]]; then

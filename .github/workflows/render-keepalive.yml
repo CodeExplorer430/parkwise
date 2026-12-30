@@ -3,7 +3,7 @@ name: Render API Keepalive (Manual / Optional Cron)
 # NOTE: Schedule is intentionally commented out by default so your Render Free-Tier
 # 750 instance-hours/month workspace pool is conserved.
 # To enable automatic keepalive later, uncomment ONE of the cron blocks below and set
-# repository variable RENDER_HEALTH_URL (e.g. https://parkwise-api.onrender.com/api/health.php).
+# repository variable RENDER_HEALTH_URL (e.g. https://parkwise-api-cyd2.onrender.com/api/health.php).
 on:
   workflow_dispatch:
     inputs:

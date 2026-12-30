@@ -51,7 +51,7 @@ php scripts/seed-remote-db.php
 
 ### 3. Deploy Frontend on Vercel (or Netlify)
 
-If your Render URL differs from `https://parkwise-api.onrender.com`, update the destination URL in [`vercel.json`](../../vercel.json) (and [`netlify.toml`](../../netlify.toml)), then deploy:
+[`vercel.json`](../../vercel.json) and [`netlify.toml`](../../netlify.toml) proxy `/api/*` same-origin to `https://parkwise-api-cyd2.onrender.com/api/*`. Deploy with:
 
 ```bash
 # Vercel Hobby
