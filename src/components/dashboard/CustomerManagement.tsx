@@ -27,7 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ApiError, customersApi } from "@/lib/api";
 import { formatPeso } from "@/lib/formatters";
 import type { CustomerSummary, UserRole } from "@/types/parking";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 
 export const CustomerManagement = () => {
   const queryClient = useQueryClient();
@@ -45,6 +45,7 @@ export const CustomerManagement = () => {
   const [phone, setPhone] = useState("");
   const [departmentOrCourse, setDepartmentOrCourse] = useState("");
   const [address, setAddress] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
 
   const { data, isLoading } = useQuery({
     queryKey: ["customers"],
@@ -82,6 +83,7 @@ export const CustomerManagement = () => {
     setPhone(c.phone);
     setDepartmentOrCourse(c.departmentOrCourse);
     setAddress(c.address);
+    setResetPassword("");
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -123,6 +125,7 @@ export const CustomerManagement = () => {
         phone: phone.trim(),
         departmentOrCourse: departmentOrCourse.trim(),
         address: address.trim(),
+        newPassword: resetPassword.trim() || undefined,
       });
       await queryClient.invalidateQueries({ queryKey: ["customers"] });
       setEditTarget(null);
@@ -336,9 +339,23 @@ export const CustomerManagement = () => {
               <Label htmlFor="eu-addr">Address</Label>
               <Input id="eu-addr" value={address} onChange={(e) => setAddress(e.target.value)} />
             </div>
+            <div className="space-y-1">
+              <Label htmlFor="eu-reset-pw">Admin Password Reset (optional, min. 8 chars)</Label>
+              <Input
+                id="eu-reset-pw"
+                type="password"
+                minLength={8}
+                placeholder="Leave blank to keep existing password"
+                value={resetPassword}
+                onChange={(e) => setResetPassword(e.target.value)}
+              />
+            </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
-              <Button type="submit" disabled={isSaving}>{isSaving ? "Saving..." : "Save Changes"}</Button>
+              <Button type="submit" disabled={isSaving}>
+                {isSaving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" aria-hidden="true" />}
+                {isSaving ? "Saving..." : "Save Changes"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

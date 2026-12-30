@@ -18,7 +18,8 @@ import {
   getZoneLabel,
 } from "@/lib/formatters";
 import type { ParkingSession, PassCategory, Vehicle } from "@/types/parking";
-import { CheckCircle2, Printer, Sparkles } from "lucide-react";
+import { playAlert, playCheckIn } from "@/lib/sound";
+import { CheckCircle2, Loader2, Printer, Sparkles } from "lucide-react";
 
 export interface ScannedPassPrefill {
   plateNumber?: string;
@@ -160,9 +161,11 @@ export const GateTimeInForm = ({ onSuccess, scannedPass }: GateTimeInFormProps) 
       setSelectedSlotId("");
       await onSuccess();
       const msg = `Reference ${res.session.referenceNumber} assigned to bay ${res.session.slotCode}.`;
+      playCheckIn();
       announce(msg);
       toast({ title: "Time-In recorded", description: msg });
     } catch (error) {
+      playAlert();
       toast({
         title: "Time-In failed",
         description: error instanceof ApiError ? error.message : "Could not record entry.",
@@ -349,6 +352,7 @@ export const GateTimeInForm = ({ onSuccess, scannedPass }: GateTimeInFormProps) 
           className="w-full h-11"
           disabled={isCheckingIn || (!autoAssign && compatibleAvailableSlots.length === 0)}
         >
+          {isCheckingIn && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" aria-hidden="true" />}
           {isCheckingIn ? "Recording Time-In..." : "Confirm Gate Time-In"}
         </Button>
       </form>

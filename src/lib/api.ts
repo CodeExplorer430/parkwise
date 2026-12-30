@@ -1,6 +1,7 @@
 import type {
   AnalyticsPayload,
   AuthUser,
+  BayReservation,
   CustomerSummary,
   FeeStructure,
   NotificationsPayload,
@@ -144,6 +145,7 @@ export const customersApi = {
     phone: string;
     departmentOrCourse: string;
     address: string;
+    newPassword?: string;
   }) =>
     apiFetch<{ message: string }>("/customers.php", {
       method: "PUT",
@@ -244,12 +246,26 @@ export const sessionsApi = {
     lookup?: string;
     referenceNumber?: string;
     paymentMethod?: PaymentMethod;
+    lostTicket?: boolean;
     manualAdjustment?: number;
     adjustmentReason?: string;
   }) =>
     apiFetch<{ message: string; session: ParkingSession }>("/sessions.php", {
       method: "PUT",
       body: JSON.stringify(payload),
+    }),
+};
+
+export const reservationsApi = {
+  list: () => apiFetch<{ reservations: BayReservation[] }>("/reservations.php"),
+  create: (payload: { slotId: number; plateNumber: string; holdMinutes?: number }) =>
+    apiFetch<{ message: string; reservation: BayReservation }>("/reservations.php", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  cancel: (id: number) =>
+    apiFetch<{ message: string }>(`/reservations.php?id=${encodeURIComponent(String(id))}`, {
+      method: "DELETE",
     }),
 };
 

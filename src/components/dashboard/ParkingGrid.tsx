@@ -1,24 +1,18 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
-import { ApiError, sessionsApi, slotsApi, typesApi } from "@/lib/api";
-import { formatDuration, formatPeso, getPassCategoryLabel, getZoneLabel } from "@/lib/formatters";
+import { ApiError, reservationsApi, sessionsApi, slotsApi, typesApi } from "@/lib/api";
+import { formatDuration, getZoneLabel } from "@/lib/formatters";
+import { playAlert, playCheckIn, playCheckout } from "@/lib/sound";
 import type { ParkingSlot, SlotStatus, SlotZone } from "@/types/parking";
 import { AlertTriangle, CheckCircle2, Clock, Lock, Wrench } from "lucide-react";
 import { AddBayDialog } from "./AddBayDialog";
+import { SlotDetailDialog } from "./SlotDetailDialog";
 
 const ZONE_FILTERS: Array<{ value: "all" | SlotZone; label: string }> = [
   { value: "all", label: "All Zones" },
@@ -55,6 +49,7 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
   const isAdmin = user?.role === "admin";
   const [zoneFilter, setZoneFilter] = useState<"all" | SlotZone>("all");
   const [busySlotId, setBusySlotId] = useState<number | null>(null);
+  const [reservePlate, setReservePlate] = useState("");
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -103,14 +98,64 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
     try {
       const res = await sessionsApi.timeOut({ slotId: slot.id });
       await invalidateAll();
+      playCheckout();
       toast({
         title: "Bay released",
         description: `${res.session.plateNumber} timed out. Receipt ${res.session.receiptNumber}.`,
       });
     } catch (error) {
+      playAlert();
       toast({
         title: "Time-Out failed",
         description: error instanceof ApiError ? error.message : "Could not release bay.",
+        variant: "destructive",
+      });
+    } finally {
+      setBusySlotId(null);
+    }
+  };
+
+  const handleReserveBay = async (slot: ParkingSlot) => {
+    const clean = reservePlate.trim().toUpperCase();
+    if (clean.length < 3) {
+      playAlert();
+      toast({ title: "Plate required", description: "Enter your LTO plate or e-bike tag.", variant: "destructive" });
+      return;
+    }
+    setBusySlotId(slot.id);
+    try {
+      const res = await reservationsApi.create({ slotId: slot.id, plateNumber: clean, holdMinutes: 30 });
+      await invalidateAll();
+      setReservePlate("");
+      playCheckIn();
+      toast({
+        title: `Bay ${slot.slotCode} reserved (30m)`,
+        description: `Code ${res.reservation.reservationCode} — show plate ${clean} at Main Gate.`,
+      });
+    } catch (error) {
+      playAlert();
+      toast({
+        title: "Reservation failed",
+        description: error instanceof ApiError ? error.message : "Could not reserve bay.",
+        variant: "destructive",
+      });
+    } finally {
+      setBusySlotId(null);
+    }
+  };
+
+  const handleCancelReservation = async (slot: ParkingSlot) => {
+    if (!slot.activeReservation) return;
+    setBusySlotId(slot.id);
+    try {
+      await reservationsApi.cancel(slot.activeReservation.id);
+      await invalidateAll();
+      toast({ title: "Reservation cancelled", description: `Bay ${slot.slotCode} is open again.` });
+    } catch (error) {
+      playAlert();
+      toast({
+        title: "Cancel failed",
+        description: error instanceof ApiError ? error.message : "Could not cancel reservation.",
         variant: "destructive",
       });
     } finally {
@@ -218,100 +263,30 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
                       </div>
                     </div>
                   )}
+                  {!slot.activeSession && slot.activeReservation && (
+                    <div className="pt-1.5 space-y-0.5">
+                      <div className="text-xs font-data font-semibold text-amber-950 truncate">
+                        {slot.activeReservation.plateNumber}
+                      </div>
+                      <div className="text-[11px] font-data text-amber-900">
+                        {slot.activeReservation.remainingMinutes}m hold
+                      </div>
+                    </div>
+                  )}
                 </button>
               </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>
-                    Bay <span className="font-data">{slot.slotCode}</span> — {slot.parkingTypeName}
-                  </DialogTitle>
-                  <DialogDescription>
-                    Zone: {getZoneLabel(slot.zone)} • Rate Multiplier: {slot.multiplier}x
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-2 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Current Status</span>
-                    <Badge variant="outline" className="capitalize">
-                      {slot.status}
-                    </Badge>
-                  </div>
-
-                  {slot.activeSession ? (
-                    <div className="rounded-lg border border-border bg-muted/30 p-3.5 space-y-1.5">
-                      <div>
-                        <strong>Reference #:</strong>{" "}
-                        <span className="font-data">{slot.activeSession.referenceNumber}</span>
-                      </div>
-                      <div>
-                        <strong>Plate:</strong>{" "}
-                        <span className="font-data">{slot.activeSession.plateNumber}</span> (
-                        {slot.activeSession.vehicleTypeName})
-                      </div>
-                      <div>
-                        <strong>Pass:</strong>{" "}
-                        {getPassCategoryLabel(slot.activeSession.passCategory)}
-                      </div>
-                      <div>
-                        <strong>Entry Time:</strong>{" "}
-                        <span className="font-data text-xs">{slot.activeSession.entryTime}</span>
-                      </div>
-                      <div>
-                        <strong>Elapsed:</strong>{" "}
-                        <span className="font-data">
-                          {formatDuration(slot.activeSession.durationMinutes)}
-                        </span>
-                        {slot.activeSession.isOverstay && (
-                          <Badge variant="destructive" className="ml-2">
-                            Overstay Alert
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="text-base font-bold text-foreground pt-1">
-                        Estimated Fee:{" "}
-                        <span className="font-data">
-                          {formatPeso(slot.activeSession.estimatedFee)}
-                        </span>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground">
-                      {slot.status === "available"
-                        ? "This bay is open for campus vehicles. Check in via Gate Operations."
-                        : `This bay is currently marked as ${slot.status}.`}
-                    </p>
-                  )}
-
-                  {isStaff && slot.status === "occupied" && (
-                    <Button
-                      variant="destructive"
-                      className="w-full"
-                      disabled={busySlotId === slot.id}
-                      onClick={() => handleQuickTimeOut(slot)}
-                    >
-                      {busySlotId === slot.id
-                        ? "Processing Time-Out..."
-                        : "Process Time-Out & Release Bay"}
-                    </Button>
-                  )}
-
-                  {isStaff && slot.status !== "occupied" && (
-                    <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
-                      {(["available", "reserved", "maintenance"] as const).map((next) => (
-                        <Button
-                          key={next}
-                          size="sm"
-                          variant={slot.status === next ? "default" : "outline"}
-                          disabled={busySlotId === slot.id || slot.status === next}
-                          onClick={() => handleStatusChange(slot, next)}
-                        >
-                          Set {next.charAt(0).toUpperCase() + next.slice(1)}
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </DialogContent>
+              <SlotDetailDialog
+                slot={slot}
+                isStaff={isStaff}
+                currentUserId={user?.id}
+                busy={busySlotId === slot.id}
+                reservePlate={reservePlate}
+                onReservePlateChange={setReservePlate}
+                onReserve={() => void handleReserveBay(slot)}
+                onCancelReservation={() => void handleCancelReservation(slot)}
+                onQuickTimeOut={() => void handleQuickTimeOut(slot)}
+                onStatusChange={(next) => void handleStatusChange(slot, next)}
+              />
             </Dialog>
           );
         })}

@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { ReceiptModal } from "@/components/dashboard/ReceiptModal";
 import { TicketModal } from "@/components/dashboard/TicketModal";
 import { useToast } from "@/hooks/use-toast";
@@ -11,8 +12,9 @@ import { useAuth } from "@/lib/auth";
 import { useAccessibility } from "@/lib/accessibility";
 import { ApiError, sessionsApi } from "@/lib/api";
 import { formatDuration, formatPeso, getPassCategoryLabel } from "@/lib/formatters";
+import { playAlert, playCheckout } from "@/lib/sound";
 import type { ParkingSession, PaymentMethod } from "@/types/parking";
-import { AlertTriangle, Printer, QrCode, Receipt, Search } from "lucide-react";
+import { AlertTriangle, Loader2, Printer, QrCode, Receipt, Search } from "lucide-react";
 
 interface GateTimeOutPanelProps {
   activeSessions: ParkingSession[];
@@ -36,6 +38,7 @@ export const GateTimeOutPanel = ({
   const [lookupResults, setLookupResults] = useState<ParkingSession[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [lostTicket, setLostTicket] = useState(false);
   const [manualAdjustment, setManualAdjustment] = useState("");
   const [adjustmentReason, setAdjustmentReason] = useState("");
   const [isCheckingOutId, setIsCheckingOutId] = useState<number | null>(null);
@@ -98,20 +101,24 @@ export const GateTimeOutPanel = ({
       const res = await sessionsApi.timeOut({
         sessionId: session.id,
         paymentMethod,
+        lostTicket: lostTicket || undefined,
         manualAdjustment: parsedAdj !== 0 ? parsedAdj : undefined,
         adjustmentReason: parsedAdj !== 0 ? adjustmentReason.trim() : undefined,
       });
       setLastReceipt(res.session);
       setReceiptOpen(res.session);
+      setLostTicket(false);
       setManualAdjustment("");
       setAdjustmentReason("");
       setLookupQuery("");
       setLookupResults([]);
       await onSuccess();
       const msg = `Bay ${res.session.slotCode} released. Receipt ${res.session.receiptNumber}.`;
+      playCheckout();
       announce(msg);
       toast({ title: "Time-Out completed", description: msg });
     } catch (error) {
+      playAlert();
       toast({
         title: "Time-Out failed",
         description: error instanceof ApiError ? error.message : "Could not complete Time-Out.",
@@ -180,6 +187,18 @@ export const GateTimeOutPanel = ({
           )}
         </div>
       </form>
+
+      <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3.5 py-2.5">
+        <div>
+          <Label htmlFor="timeout-lost-ticket" className="text-xs font-semibold">
+            Lost Entry Claim Stub (+₱50.00 penalty)
+          </Label>
+          <p className="text-[11px] text-muted-foreground">
+            Automatically adds ₱50 lost-ticket fee and audit note to the Official Receipt
+          </p>
+        </div>
+        <Switch id="timeout-lost-ticket" checked={lostTicket} onCheckedChange={setLostTicket} />
+      </div>
 
       {isAdmin && (
         <div className="rounded-lg border border-border bg-muted/30 p-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -293,6 +312,9 @@ export const GateTimeOutPanel = ({
                   disabled={isCheckingOutId === session.id}
                   onClick={() => handleTimeOut(session)}
                 >
+                  {isCheckingOutId === session.id && (
+                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" aria-hidden="true" />
+                  )}
                   {isCheckingOutId === session.id ? "Settling..." : "Time-Out & Receipt"}
                 </Button>
               </div>

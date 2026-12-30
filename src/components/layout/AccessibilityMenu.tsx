@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useAccessibility, type TextScale } from "@/lib/accessibility";
+import { isSoundEnabled, playCheckIn, setSoundEnabled } from "@/lib/sound";
 import { Accessibility, RotateCcw } from "lucide-react";
 
 const TEXT_SCALES: Array<{ value: TextScale; label: string }> = [
@@ -23,7 +25,8 @@ export const AccessibilityMenu = () => {
     announce,
   } = useAccessibility();
 
-  const hasCustom = textScale !== "normal" || highContrast || reducedMotion;
+  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
+  const hasCustom = textScale !== "normal" || highContrast || reducedMotion || !soundOn;
 
   return (
     <Popover>
@@ -52,6 +55,8 @@ export const AccessibilityMenu = () => {
               size="sm"
               onClick={() => {
                 resetDefaults();
+                setSoundOn(true);
+                setSoundEnabled(true);
                 announce("Accessibility preferences reset to standard defaults.");
               }}
             >
@@ -111,6 +116,25 @@ export const AccessibilityMenu = () => {
             onCheckedChange={(checked) => {
               setReducedMotion(checked);
               announce(checked ? "Reduced motion enabled." : "Reduced motion disabled.");
+            }}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <Label htmlFor="a11y-sound" className="text-sm font-medium">
+              POS Sound Effects
+            </Label>
+            <p className="text-xs text-muted-foreground">Scan beep &amp; gate chimes</p>
+          </div>
+          <Switch
+            id="a11y-sound"
+            checked={soundOn}
+            onCheckedChange={(checked) => {
+              setSoundOn(checked);
+              setSoundEnabled(checked);
+              if (checked) playCheckIn();
+              announce(checked ? "POS sound effects enabled." : "POS sound effects muted.");
             }}
           />
         </div>

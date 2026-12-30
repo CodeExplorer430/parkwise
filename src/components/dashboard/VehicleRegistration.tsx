@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ApiError, sessionsApi, typesApi, vehiclesApi } from "@/lib/api";
 import { formatDuration, formatPeso, getPassCategoryLabel } from "@/lib/formatters";
 import { DigitalPassModal } from "@/components/dashboard/DigitalPassModal";
+import { VehicleFormDialog } from "@/components/dashboard/VehicleFormDialog";
 import type { PassCategory, Vehicle } from "@/types/parking";
 import { History, Pencil, QrCode, Trash2 } from "lucide-react";
 
@@ -156,7 +155,11 @@ export const VehicleRegistration = ({ isStaff = false }: { isStaff?: boolean }) 
 
       <CardContent className="space-y-3">
         {isLoading ? (
-          <div className="py-6 text-center text-sm text-muted-foreground">Loading vehicles...</div>
+          <div className="space-y-2.5">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <Skeleton key={idx} className="h-16 w-full rounded-lg" />
+            ))}
+          </div>
         ) : vehicles.length === 0 ? (
           <div className="py-8 text-center text-sm text-muted-foreground border border-dashed rounded-lg">
             No vehicles registered yet.
@@ -222,113 +225,29 @@ export const VehicleRegistration = ({ isStaff = false }: { isStaff?: boolean }) 
         )}
       </CardContent>
 
-      {/* Register / Edit Vehicle Dialog */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{editingVehicle ? "Edit Vehicle" : "Register Campus Vehicle"}</DialogTitle>
-            <DialogDescription>
-              Allowed on BCP Millionaire&apos;s Village Campus: bicycles/e-bikes, motorcycles,
-              tricycles, cars/SUVs, and authorized school service vans.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="veh-plate">Plate / Tag Number</Label>
-                <Input
-                  id="veh-plate"
-                  required
-                  className="font-data uppercase"
-                  placeholder="e.g. NGA-4821"
-                  value={plateNumber}
-                  onChange={(e) => setPlateNumber(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="veh-type">Vehicle Category</Label>
-                <Select value={vehicleTypeId} onValueChange={setVehicleTypeId}>
-                  <SelectTrigger id="veh-type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(typesData?.vehicleTypes ?? []).map((vt) => (
-                      <SelectItem key={vt.id} value={vt.id}>
-                        {vt.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="veh-brand">Brand</Label>
-                <Input
-                  id="veh-brand"
-                  placeholder="Honda, Toyota, Yamaha"
-                  value={brand}
-                  onChange={(e) => setBrand(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="veh-model">Model</Label>
-                <Input
-                  id="veh-model"
-                  required
-                  placeholder="Click 125i, Vios 1.3 XLE"
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="veh-color">Color</Label>
-                <Input
-                  id="veh-color"
-                  placeholder="Matte Black, Silver"
-                  value={color}
-                  onChange={(e) => setColor(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="veh-pass">Pass Category</Label>
-                <Select
-                  value={passCategory}
-                  onValueChange={(v) => setPassCategory(v as PassCategory)}
-                >
-                  <SelectTrigger id="veh-pass">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="guest">Guest (No Sticker)</SelectItem>
-                    <SelectItem value="sticker">With BCP Sticker</SelectItem>
-                    {isStaff && <SelectItem value="vip">VIP Pass</SelectItem>}
-                  </SelectContent>
-                </Select>
-              </div>
-              {passCategory === "sticker" && (
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="veh-sticker">BCP Sticker Number</Label>
-                  <Input
-                    id="veh-sticker"
-                    required
-                    className="font-data uppercase"
-                    placeholder="BCP-MV-2026-0199"
-                    value={stickerNumber}
-                    onChange={(e) => setStickerNumber(e.target.value)}
-                  />
-                </div>
-              )}
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSaving}>
-                {isSaving ? "Saving..." : editingVehicle ? "Save Changes" : "Register Vehicle"}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <VehicleFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        editingVehicle={editingVehicle}
+        isStaff={isStaff}
+        isSaving={isSaving}
+        vehicleTypes={typesData?.vehicleTypes ?? []}
+        plateNumber={plateNumber}
+        vehicleTypeId={vehicleTypeId}
+        brand={brand}
+        model={model}
+        color={color}
+        passCategory={passCategory}
+        stickerNumber={stickerNumber}
+        onPlateChange={setPlateNumber}
+        onTypeChange={setVehicleTypeId}
+        onBrandChange={setBrand}
+        onModelChange={setModel}
+        onColorChange={setColor}
+        onPassChange={setPassCategory}
+        onStickerChange={setStickerNumber}
+        onSubmit={handleSubmit}
+      />
 
       {/* Accessible Delete Confirmation */}
       <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>

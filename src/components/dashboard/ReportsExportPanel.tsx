@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ZReadingModal } from "@/components/dashboard/ZReadingModal";
 import { formatPeso, getZoneLabel } from "@/lib/formatters";
 import type { AnalyticsPayload, ReportPeriod } from "@/types/parking";
-import { Banknote, Download, Printer, ShieldCheck, Smartphone, Wallet } from "lucide-react";
+import { Banknote, Download, Printer, ReceiptText, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 
 interface ReportsExportPanelProps {
   period: ReportPeriod;
@@ -16,6 +18,7 @@ export const ReportsExportPanel = ({
   onPeriodChange,
   analytics,
 }: ReportsExportPanelProps) => {
+  const [zOpen, setZOpen] = useState(false);
   const handleExportCsv = () => {
     if (!analytics) return;
     const pb = analytics.paymentBreakdown;
@@ -84,13 +87,17 @@ export const ReportsExportPanel = ({
               </Button>
             ))}
           </div>
+          <Button type="button" size="sm" variant="default" disabled={!analytics} onClick={() => setZOpen(true)}>
+            <ReceiptText className="h-4 w-4 mr-1.5" aria-hidden="true" />
+            Z-Reading (80mm)
+          </Button>
           <Button type="button" size="sm" variant="outline" disabled={!analytics} onClick={handleExportCsv}>
             <Download className="h-4 w-4 mr-1.5" aria-hidden="true" />
             Export CSV
           </Button>
           <Button type="button" size="sm" variant="outline" onClick={() => window.print()}>
             <Printer className="h-4 w-4 mr-1.5" aria-hidden="true" />
-            Print
+            Print Page
           </Button>
         </div>
       </CardHeader>
@@ -178,6 +185,7 @@ export const ReportsExportPanel = ({
           </>
         )}
       </CardContent>
+      <ZReadingModal open={zOpen} onClose={() => setZOpen(false)} period={period} analytics={analytics} />
     </Card>
   );
 };

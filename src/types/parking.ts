@@ -96,6 +96,25 @@ export interface ActiveSlotSession {
   overstayThresholdMinutes: number;
 }
 
+export interface ActiveBayReservation {
+  id: number;
+  reservationCode: string;
+  userId: number;
+  userName: string;
+  plateNumber: string;
+  expiresAt: string;
+  remainingMinutes: number;
+}
+
+export interface BayReservation extends ActiveBayReservation {
+  slotId: number;
+  slotCode: string;
+  zone: SlotZone;
+  vehicleId: number | null;
+  status: "active" | "fulfilled" | "cancelled" | "expired";
+  createdAt: string;
+}
+
 export interface ParkingSlot {
   id: number;
   slotCode: string;
@@ -105,6 +124,7 @@ export interface ParkingSlot {
   multiplier: number;
   status: SlotStatus;
   activeSession: ActiveSlotSession | null;
+  activeReservation?: ActiveBayReservation | null;
 }
 
 export interface ParkingSession {

@@ -24,12 +24,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AccessibilityMenu } from "@/components/layout/AccessibilityMenu";
 import { NotificationBell } from "@/components/dashboard/NotificationBell";
+import { HardwareTestDialog } from "@/components/dashboard/HardwareTestDialog";
 import { CommandPalette, type PaletteNavItem } from "@/components/layout/CommandPalette";
 import { useAuth } from "@/lib/auth";
 import { flushOfflineQueue, readOfflineQueue } from "@/lib/offlineQueue";
 import { useToast } from "@/hooks/use-toast";
 import type { LucideIcon } from "lucide-react";
 import {
+  Cpu,
   LayoutDashboard,
   LogOut,
   QrCode,
@@ -84,6 +86,7 @@ export const AppShell = ({
 
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(getInitialSidebarOpen);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [hardwareOpen, setHardwareOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
   const [queuedCount, setQueuedCount] = useState(() => readOfflineQueue().length);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -305,33 +308,23 @@ export const AppShell = ({
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {headerActions}
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setPaletteOpen(true)}
-              aria-label="Open command search (Ctrl+K)"
-              className="h-9 gap-2 px-2.5 sm:px-3 text-muted-foreground"
-            >
+            <Button type="button" variant="outline" size="sm" onClick={() => setPaletteOpen(true)} aria-label="Open command search (Ctrl+K)" className="h-9 gap-2 px-2.5 sm:px-3 text-muted-foreground">
               <Search className="h-4 w-4" aria-hidden="true" />
               <span className="hidden md:inline text-xs">Search / Jump</span>
-              <kbd className="hidden lg:inline-flex items-center rounded border border-border bg-muted px-1.5 text-[10px] font-data text-muted-foreground">
-                Ctrl K
-              </kbd>
+              <kbd className="hidden lg:inline-flex items-center rounded border border-border bg-muted px-1.5 text-[10px] font-data text-muted-foreground">Ctrl K</kbd>
             </Button>
 
             {isStaff && onOpenScanner && (
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={onOpenScanner}
-                className="h-9 gap-1.5 px-2.5 sm:px-3"
-              >
+              <Button type="button" variant="default" size="sm" onClick={onOpenScanner} className="h-9 gap-1.5 px-2.5 sm:px-3">
                 <QrCode className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline text-xs">Scan</span>
               </Button>
             )}
+
+            <Button type="button" variant="outline" size="sm" aria-label="Hardware diagnostics and printer simulator" onClick={() => setHardwareOpen(true)} className="h-9 gap-1.5 px-2.5">
+              <Cpu className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden xl:inline text-xs">Hardware</span>
+            </Button>
 
             {!isOnline && (
               <Badge variant="destructive" className="gap-1 h-7">
@@ -378,6 +371,12 @@ export const AppShell = ({
         onSelectView={onSelectView}
         onSelectSessionLookup={onQuickLookup}
         onOpenScanner={onOpenScanner}
+      />
+
+      <HardwareTestDialog
+        open={hardwareOpen}
+        onOpenChange={setHardwareOpen}
+        onOpenScanner={isStaff ? onOpenScanner : undefined}
       />
     </SidebarProvider>
   );
