@@ -49,7 +49,7 @@ Load only what the task requires in order:
 | Frontend unit tests (Node native) | `npm test` |
 | Backend PHP unit + HTTP integration tests (SQLite) | `npm run test:backend` |
 | Containerized MariaDB 11.4 + Apache PHP 8.3 tests | `npm run test:docker` (`bash scripts/test-docker.sh`) |
-| Full Dockerized local stack (`http://localhost:3000`) | `docker compose up --build` |
+| Full Dockerized local stack (`http://127.0.0.1:8480`) | `docker compose up --build` |
 | Production frontend build | `npm run build` |
 
 ## 6. Evidence & Gate Discipline

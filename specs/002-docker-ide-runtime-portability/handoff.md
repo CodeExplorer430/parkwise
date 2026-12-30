@@ -40,7 +40,7 @@ Environment: Ubuntu 24.04.5 LTS | Docker `29.10.2` | Compose `v2.40.3` | Node `v
    ```
 2. Launch full containerized preview in browser (zero host MySQL needed):
    ```bash
-   docker compose up --build
-   # Open http://localhost:3000
+   docker compose up -d --build --wait
+   # Open http://127.0.0.1:8480
    ```
 3. After verifying `legacy/rodney-v1` on GitHub, delete or archive `CodeExplorer430/parking-system`.

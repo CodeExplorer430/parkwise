@@ -17,8 +17,8 @@ Run the full stack (**MariaDB 11.4** + **PHP 8.3 Apache** + **React/Caddy SPA**)
 ```bash
 docker compose up --build
 ```
-- Web app: `http://localhost:3000` (proxies `/api/*` to PHP backend automatically)
-- Direct API health check: `http://localhost:8080/api/health.php`
+- Web app: `http://127.0.0.1:8480` (proxies `/api/*` to PHP backend automatically; overridable via `PARKWISE_WEB_PORT`)
+- Direct API health check: `http://127.0.0.1:8481/api/health.php` (overridable via `PARKWISE_API_PORT`)
 - Run isolated containerized MariaDB integration tests (ephemeral tmpfs, zero collision with host ports):
   ```bash
   npm run test:docker

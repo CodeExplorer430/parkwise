@@ -39,8 +39,9 @@ This project originated as a freelance full-stack integration and UI/UX redesign
 ```bash
 docker compose up --build
 ```
-- Full campus app: `http://localhost:3000` (React SPA + Caddy reverse proxy to PHP 8.3 Apache + MariaDB 11.4 seeded from `database/schema.sql`)
-- Direct PHP API health check: `http://localhost:8080/api/health.php`
+- Full campus app: `http://127.0.0.1:8480` (React SPA + Caddy reverse proxy to PHP 8.3 Apache + MariaDB 11.4 seeded from `database/schema.sql`)
+- Direct PHP API health check: `http://127.0.0.1:8481/api/health.php`
+- Override ports via `.env` (`PARKWISE_WEB_PORT`, `PARKWISE_API_PORT`)
 - Run isolated containerized MariaDB 11.4 integration tests: `npm run test:docker`
 
 ### Option B: XAMPP Control Panel (Windows / Linux — BSIT Team Standard)
