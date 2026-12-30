@@ -12,6 +12,7 @@ import { CustomerProfile } from "@/components/dashboard/CustomerProfile";
 import { CustomerHistory } from "@/components/dashboard/CustomerHistory";
 import { TypesManagement } from "@/components/dashboard/TypesManagement";
 import { ParkingMetrics } from "@/components/dashboard/ParkingMetrics";
+import { ActiveParkingBanner } from "@/components/dashboard/ActiveParkingBanner";
 import { CarFront, Grid2X2, History, Receipt, ScanLine, UserCircle } from "lucide-react";
 
 const VIEW_META: Record<string, { title: string; subtitle: string }> = {
@@ -117,6 +118,8 @@ const Dashboard = () => {
       onOpenScanner={isStaff ? () => setScannerOpen(true) : undefined}
       onQuickLookup={isStaff ? handleScanOrLookup : undefined}
     >
+      {!isStaff && <ActiveParkingBanner />}
+
       {isStaff && activeView === "gate" && <ParkingMetrics />}
 
       {isStaff && activeView === "gate" && (

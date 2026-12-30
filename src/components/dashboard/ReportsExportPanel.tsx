@@ -3,9 +3,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ZReadingModal } from "@/components/dashboard/ZReadingModal";
+import { GateSignageModal } from "@/components/dashboard/GateSignageModal";
 import { formatPeso, getZoneLabel } from "@/lib/formatters";
 import type { AnalyticsPayload, ReportPeriod } from "@/types/parking";
-import { Banknote, Download, Printer, ReceiptText, ShieldCheck, Smartphone, Wallet } from "lucide-react";
+import { Banknote, Download, FileText, Printer, ReceiptText, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 
 interface ReportsExportPanelProps {
   period: ReportPeriod;
@@ -19,6 +20,7 @@ export const ReportsExportPanel = ({
   analytics,
 }: ReportsExportPanelProps) => {
   const [zOpen, setZOpen] = useState(false);
+  const [signageOpen, setSignageOpen] = useState(false);
   const handleExportCsv = () => {
     if (!analytics) return;
     const pb = analytics.paymentBreakdown;
@@ -90,6 +92,10 @@ export const ReportsExportPanel = ({
           <Button type="button" size="sm" variant="default" disabled={!analytics} onClick={() => setZOpen(true)}>
             <ReceiptText className="h-4 w-4 mr-1.5" aria-hidden="true" />
             Z-Reading (80mm)
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => setSignageOpen(true)}>
+            <FileText className="h-4 w-4 mr-1.5" aria-hidden="true" />
+            Gate Poster (A4)
           </Button>
           <Button type="button" size="sm" variant="outline" disabled={!analytics} onClick={handleExportCsv}>
             <Download className="h-4 w-4 mr-1.5" aria-hidden="true" />
@@ -186,6 +192,7 @@ export const ReportsExportPanel = ({
         )}
       </CardContent>
       <ZReadingModal open={zOpen} onClose={() => setZOpen(false)} period={period} analytics={analytics} />
+      <GateSignageModal open={signageOpen} onOpenChange={setSignageOpen} />
     </Card>
   );
 };

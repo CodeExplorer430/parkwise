@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TicketModal } from "@/components/dashboard/TicketModal";
+import { WatchlistAlertStrip } from "@/components/dashboard/WatchlistAlertStrip";
 import { useToast } from "@/hooks/use-toast";
 import { useAccessibility } from "@/lib/accessibility";
 import { ApiError, sessionsApi, slotsApi, typesApi, vehiclesApi } from "@/lib/api";
@@ -44,24 +45,14 @@ export const GateTimeInForm = ({ onSuccess, scannedPass }: GateTimeInFormProps) 
   const [vipName, setVipName] = useState("");
   const [driverName, setDriverName] = useState("");
   const [selectedSlotId, setSelectedSlotId] = useState("");
+  const [overrideWatchlist, setOverrideWatchlist] = useState(false);
   const [isCheckingIn, setIsCheckingIn] = useState(false);
   const [lastCheckIn, setLastCheckIn] = useState<ParkingSession | null>(null);
   const [ticketOpen, setTicketOpen] = useState<ParkingSession | null>(null);
 
-  const { data: slotsData } = useQuery({
-    queryKey: ["slots"],
-    queryFn: () => slotsApi.list(),
-  });
-
-  const { data: typesData } = useQuery({
-    queryKey: ["types"],
-    queryFn: () => typesApi.list(),
-  });
-
-  const { data: vehiclesData } = useQuery({
-    queryKey: ["vehicles"],
-    queryFn: () => vehiclesApi.list(),
-  });
+  const { data: slotsData } = useQuery({ queryKey: ["slots"], queryFn: () => slotsApi.list() });
+  const { data: typesData } = useQuery({ queryKey: ["types"], queryFn: () => typesApi.list() });
+  const { data: vehiclesData } = useQuery({ queryKey: ["vehicles"], queryFn: () => vehiclesApi.list() });
 
   const applyRegisteredVehicle = (v: Vehicle) => {
     setPlateNumber(v.plateNumber);
@@ -137,6 +128,7 @@ export const GateTimeInForm = ({ onSuccess, scannedPass }: GateTimeInFormProps) 
       stickerNumber: passCategory === "sticker" ? stickerNumber.trim() : undefined,
       vipName: passCategory === "vip" ? vipName.trim() : undefined,
       driverName: driverName.trim(),
+      overrideWatchlist,
     };
 
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -159,6 +151,7 @@ export const GateTimeInForm = ({ onSuccess, scannedPass }: GateTimeInFormProps) 
       setVipName("");
       setDriverName("");
       setSelectedSlotId("");
+      setOverrideWatchlist(false);
       await onSuccess();
       const msg = `Reference ${res.session.referenceNumber} assigned to bay ${res.session.slotCode}.`;
       playCheckIn();
@@ -220,6 +213,11 @@ export const GateTimeInForm = ({ onSuccess, scannedPass }: GateTimeInFormProps) 
               placeholder="e.g. NGA-4821 or D2K-841"
               value={plateNumber}
               onChange={(e) => setPlateNumber(e.target.value)}
+            />
+            <WatchlistAlertStrip
+              plateNumber={plateNumber}
+              overrideWatchlist={overrideWatchlist}
+              onOverrideChange={setOverrideWatchlist}
             />
             {matchingSuggestions.length > 0 && (
               <div

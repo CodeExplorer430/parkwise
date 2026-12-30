@@ -15,6 +15,9 @@ import { GateScannerDialog } from "@/components/dashboard/GateScannerDialog";
 import { CustomerHistory } from "@/components/dashboard/CustomerHistory";
 import { CustomerManagement } from "@/components/dashboard/CustomerManagement";
 import { VehicleRegistration } from "@/components/dashboard/VehicleRegistration";
+import { WatchlistManager } from "@/components/dashboard/WatchlistManager";
+import { AuditLogPanel } from "@/components/dashboard/AuditLogPanel";
+import { CustomerProfile } from "@/components/dashboard/CustomerProfile";
 import { analyticsApi, sessionsApi, slotsApi } from "@/lib/api";
 import type { ReportPeriod } from "@/types/parking";
 import {
@@ -23,7 +26,9 @@ import {
   Grid2X2,
   History,
   ScanLine,
+  ShieldAlert,
   SlidersHorizontal,
+  UserCircle,
   Users,
 } from "lucide-react";
 
@@ -55,6 +60,14 @@ const ADMIN_VIEWS: Record<string, { title: string; subtitle: string }> = {
   history: {
     title: "Master Receipts & Session Ledger",
     subtitle: "Audit completed transactions, manual adjustments & official receipt records",
+  },
+  watchlist: {
+    title: "Campus Security Plate Watchlist",
+    subtitle: "Flagged, warning, and blocked vehicle alerts for main gate enforcement",
+  },
+  profile: {
+    title: "Account & Profile",
+    subtitle: "Profile photo, contact details, and password security settings",
   },
 };
 
@@ -104,6 +117,8 @@ const AdminDashboard = () => {
     { id: "history", label: "Receipt Ledger", group: "Registry", icon: History },
     { id: "types", label: "Types & Rates", group: "Administration", icon: SlidersHorizontal },
     { id: "customers", label: "Users & Staff", group: "Administration", icon: Users },
+    { id: "watchlist", label: "Security Watchlist", group: "Administration", icon: ShieldAlert },
+    { id: "profile", label: "My Profile", group: "Administration", icon: UserCircle },
   ];
 
   const meta = ADMIN_VIEWS[activeView] ?? ADMIN_VIEWS.analytics;
@@ -132,6 +147,7 @@ const AdminDashboard = () => {
               <AdminFeeManagement />
             </div>
           </div>
+          <AuditLogPanel />
         </div>
       )}
 
@@ -146,6 +162,8 @@ const AdminDashboard = () => {
       {activeView === "types" && <TypesManagement />}
       {activeView === "customers" && <CustomerManagement />}
       {activeView === "history" && <CustomerHistory isStaff={true} />}
+      {activeView === "watchlist" && <WatchlistManager />}
+      {activeView === "profile" && <CustomerProfile />}
 
       <GateScannerDialog
         open={scannerOpen}

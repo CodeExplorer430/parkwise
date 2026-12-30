@@ -108,6 +108,9 @@ export const ReceiptModal = ({ session, onClose }: ReceiptModalProps) => {
                 value={qrPayload}
                 size={84}
                 label={`Official receipt verification QR for ${receiptCode}`}
+                zoomTitle="Official Campus Parking Receipt"
+                zoomSubtitle={`Plate ${session.plateNumber} • Settled ${formatPeso(session.amountDue)}`}
+                zoomBadge={receiptCode}
               />
             </div>
 

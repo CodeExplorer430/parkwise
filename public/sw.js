@@ -1,9 +1,10 @@
 /* ParkWise BCP Offline Service Worker — Shell Cache + Non-PII Public API Fallback Only */
-const CACHE_NAME = "parkwise-bcp-v4";
+const CACHE_NAME = "parkwise-bcp-v5";
 const PUBLIC_API_ALLOWLIST = new Set([
   "/api/types.php",
   "/api/fees.php",
   "/api/health.php",
+  "/api/public_occupancy.php",
 ]);
 const SHELL_ASSETS = [
   "/",

@@ -1,5 +1,6 @@
 import type {
   AnalyticsPayload,
+  AuditLogEntry,
   AuthUser,
   BayReservation,
   CustomerSummary,
@@ -10,12 +11,15 @@ import type {
   ParkingType,
   PassCategory,
   PaymentMethod,
+  PublicOccupancyPayload,
   ReportPeriod,
   SlotStatus,
   SlotZone,
   UserRole,
   Vehicle,
   VehicleType,
+  WatchlistEntry,
+  WatchlistSeverity,
 } from "@/types/parking";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
@@ -93,8 +97,18 @@ export const authApi = {
     phone: string;
     departmentOrCourse: string;
     address: string;
+    avatarUrl?: string | null;
   }) =>
     apiFetch<{ message: string; user: AuthUser }>("/auth/me.php", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  changePassword: (payload: {
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+  }) =>
+    apiFetch<{ message: string }>("/auth/change_password.php", {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
@@ -235,8 +249,13 @@ export const sessionsApi = {
     vipName?: string;
     driverName?: string;
     notes?: string;
+    overrideWatchlist?: boolean;
   }) =>
-    apiFetch<{ message: string; session: ParkingSession }>("/sessions.php", {
+    apiFetch<{
+      message: string;
+      session: ParkingSession;
+      watchlistAlert?: Pick<WatchlistEntry, "id" | "plateNumber" | "severity" | "reason"> | null;
+    }>("/sessions.php", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -304,4 +323,40 @@ export const analyticsApi = {
 
 export const notificationsApi = {
   get: () => apiFetch<NotificationsPayload>("/notifications.php"),
+};
+
+export const watchlistApi = {
+  list: () => apiFetch<{ entries: WatchlistEntry[] }>("/watchlist.php"),
+  checkPlate: (plate: string) =>
+    apiFetch<{ match: WatchlistEntry | null }>(
+      `/watchlist.php?plate=${encodeURIComponent(plate)}`
+    ),
+  create: (payload: { plateNumber: string; severity: WatchlistSeverity; reason: string }) =>
+    apiFetch<{ message: string; id: number }>("/watchlist.php", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  update: (payload: {
+    id: number;
+    severity?: WatchlistSeverity;
+    reason?: string;
+    active?: boolean;
+  }) =>
+    apiFetch<{ message: string }>("/watchlist.php", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: number) =>
+    apiFetch<{ message: string }>(`/watchlist.php?id=${encodeURIComponent(String(id))}`, {
+      method: "DELETE",
+    }),
+};
+
+export const publicOccupancyApi = {
+  get: () => apiFetch<PublicOccupancyPayload>("/public_occupancy.php"),
+};
+
+export const auditLogsApi = {
+  list: (limit = 100) =>
+    apiFetch<{ logs: AuditLogEntry[] }>(`/audit_logs.php?limit=${encodeURIComponent(String(limit))}`),
 };

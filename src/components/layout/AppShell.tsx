@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { AccessibilityMenu } from "@/components/layout/AccessibilityMenu";
 import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import { HardwareTestDialog } from "@/components/dashboard/HardwareTestDialog";
+import { UserAvatar } from "@/components/layout/UserAvatar";
+import { PwaInstallBanner } from "@/components/layout/PwaInstallBanner";
 import { CommandPalette, type PaletteNavItem } from "@/components/layout/CommandPalette";
 import { useAuth } from "@/lib/auth";
 import { flushOfflineQueue, readOfflineQueue } from "@/lib/offlineQueue";
@@ -34,6 +36,7 @@ import {
   Cpu,
   LayoutDashboard,
   LogOut,
+  Monitor,
   QrCode,
   RefreshCw,
   Search,
@@ -152,13 +155,6 @@ export const AppShell = ({
     icon,
   }));
 
-  const initials = (user?.fullName ?? "PW")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0]?.toUpperCase())
-    .join("");
-
   const handleLogout = async () => {
     await logout();
     navigate("/login");
@@ -265,6 +261,16 @@ export const AppShell = ({
                         <span>Gate Portal</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
+                    <SidebarMenuItem>
+                      <SidebarMenuButton
+                        tooltip="Live Guardhouse Kiosk TV Display"
+                        onClick={() => window.open("/kiosk", "_blank", "noopener,noreferrer")}
+                        className="min-h-9"
+                      >
+                        <Monitor className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Kiosk Display</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
                   </SidebarMenu>
                 </SidebarGroupContent>
               </SidebarGroup>
@@ -274,9 +280,7 @@ export const AppShell = ({
 
         <SidebarFooter className="border-t border-sidebar-border p-2.5">
           <div className="flex items-center gap-2.5 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1.5">
-            <div className="h-8 w-8 rounded-md bg-sidebar-primary text-sidebar-primary-foreground text-xs font-bold flex items-center justify-center shrink-0">
-              {initials}
-            </div>
+            <UserAvatar fullName={user?.fullName} avatarUrl={user?.avatarUrl} size="sm" />
             <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
               <div className="text-xs font-semibold text-sidebar-foreground truncate">{user?.fullName}</div>
               <div className="text-[11px] text-muted-foreground capitalize truncate">
@@ -359,7 +363,10 @@ export const AppShell = ({
           id="main-content"
           className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-5"
         >
-          <div className="mx-auto max-w-[1440px] space-y-5">{children}</div>
+          <div className="mx-auto max-w-[1440px] space-y-5">
+            <PwaInstallBanner />
+            {children}
+          </div>
         </main>
       </SidebarInset>
 

@@ -24,6 +24,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { UserAvatar } from "@/components/layout/UserAvatar";
 import { ApiError, customersApi } from "@/lib/api";
 import { formatPeso } from "@/lib/formatters";
 import type { CustomerSummary, UserRole } from "@/types/parking";
@@ -204,8 +205,13 @@ export const CustomerManagement = () => {
                 {filtered.map((c) => (
                   <tr key={c.id} className="hover:bg-muted/30">
                     <td className="py-3 px-3">
-                      <div className="font-semibold text-foreground">{c.fullName}</div>
-                      <div className="text-xs text-muted-foreground">{c.email}</div>
+                      <div className="flex items-center gap-2.5">
+                        <UserAvatar fullName={c.fullName} avatarUrl={c.avatarUrl} size="sm" />
+                        <div>
+                          <div className="font-semibold text-foreground">{c.fullName}</div>
+                          <div className="text-xs text-muted-foreground">{c.email}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="py-3 px-3">
                       <Badge variant={c.role === "admin" ? "default" : "outline"} className="capitalize">

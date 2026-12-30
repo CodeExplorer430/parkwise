@@ -86,6 +86,10 @@ export const TicketModal = ({ session, onClose }: TicketModalProps) => {
                 value={qrPayload}
                 size={128}
                 label={`Entry ticket QR for ${session.referenceNumber}`}
+                zoomTitle="Campus Gate Entry Claim Stub"
+                zoomSubtitle={`Plate ${session.plateNumber} • Bay ${session.slotCode}`}
+                zoomBadge={session.referenceNumber}
+                showZoomButton
               />
               <div className="text-center">
                 <div className="font-data text-base font-bold text-foreground">

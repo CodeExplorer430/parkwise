@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BarcodeSvg, QrCodeGraphic } from "@/components/dashboard/CodeGraphic";
 import { PrinterSimulatorModal } from "@/components/dashboard/PrinterSimulatorModal";
+import { UserAvatar } from "@/components/layout/UserAvatar";
 import { buildVehiclePassQrPayload } from "@/lib/barcode";
 import type { PaperFormat, SlipDocument } from "@/lib/escpos";
 import { printSlipIsolated } from "@/lib/printSlip";
@@ -79,14 +80,22 @@ export const DigitalPassModal = ({ vehicle, onClose }: DigitalPassModalProps) =>
           </DialogHeader>
 
           <div className="rounded-xl border border-border bg-card overflow-hidden">
-            <div className="bg-primary text-primary-foreground px-4 py-3 flex items-center justify-between">
-              <div>
-                <div className="text-[11px] uppercase tracking-wider opacity-85">
-                  Bestlink College — MV Campus
+            <div className="bg-primary text-primary-foreground px-4 py-3 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <UserAvatar
+                  fullName={vehicle.ownerName}
+                  avatarUrl={vehicle.ownerAvatarUrl}
+                  size="md"
+                  className="border-primary-foreground/30"
+                />
+                <div className="min-w-0">
+                  <div className="text-[11px] uppercase tracking-wider opacity-85 truncate">
+                    Bestlink College — MV Campus
+                  </div>
+                  <div className="font-data text-lg font-bold">{vehicle.plateNumber}</div>
                 </div>
-                <div className="font-data text-lg font-bold">{vehicle.plateNumber}</div>
               </div>
-              <Badge variant="secondary" className="text-xs">
+              <Badge variant="secondary" className="text-xs shrink-0">
                 {getPassCategoryLabel(vehicle.passCategory)}
               </Badge>
             </div>
@@ -96,6 +105,10 @@ export const DigitalPassModal = ({ vehicle, onClose }: DigitalPassModalProps) =>
                 value={qrPayload}
                 size={140}
                 label={`Digital campus pass QR for ${vehicle.plateNumber}`}
+                zoomTitle="Digital BCP Parking Pass"
+                zoomSubtitle={`${vehicle.ownerName} • ${getPassCategoryLabel(vehicle.passCategory)}`}
+                zoomBadge={vehicle.plateNumber}
+                showZoomButton
               />
 
               <div className="w-full space-y-1 text-xs border-t border-border pt-3">

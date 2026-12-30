@@ -21,6 +21,7 @@ export interface AuthUser {
   phone: string;
   departmentOrCourse: string;
   address: string;
+  avatarUrl?: string | null;
 }
 
 export interface CustomerSummary extends AuthUser {
@@ -76,6 +77,7 @@ export interface Vehicle {
   stickerNumber: string | null;
   vipCode: string | null;
   ownerName: string;
+  ownerAvatarUrl?: string | null;
   createdAt: string;
 }
 
@@ -219,4 +221,48 @@ export interface AnalyticsPayload {
     adjustmentsTotal: number;
     completedCount: number;
   };
+}
+
+export type WatchlistSeverity = "notice" | "warning" | "blocked";
+
+export interface WatchlistEntry {
+  id: number;
+  plateNumber: string;
+  severity: WatchlistSeverity;
+  reason: string;
+  active: boolean;
+  createdBy: number | null;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface AuditLogEntry {
+  id: number;
+  actorUserId: number | null;
+  actorName: string;
+  action: string;
+  target: string;
+  details: string;
+  createdAt: string;
+}
+
+export interface PublicOccupancyPayload {
+  campus: string;
+  timestamp: string;
+  timezone: string;
+  totals: {
+    available: number;
+    occupied: number;
+    reserved: number;
+    maintenance: number;
+    total: number;
+  };
+  zones: Array<{
+    zone: SlotZone;
+    available: number;
+    occupied: number;
+    reserved: number;
+    maintenance: number;
+    total: number;
+  }>;
 }
