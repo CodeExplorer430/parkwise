@@ -25,6 +25,7 @@ function formatVehicleRow(array $row): array
         'stickerNumber' => $row['sticker_number'] !== null ? (string) $row['sticker_number'] : null,
         'vipCode' => $row['vip_code'] !== null ? (string) $row['vip_code'] : null,
         'ownerName' => (string) ($row['owner_name'] ?? ''),
+        'ownerAvatarUrl' => isset($row['owner_avatar_url']) && $row['owner_avatar_url'] !== '' ? (string) $row['owner_avatar_url'] : null,
         'createdAt' => (string) ($row['created_at'] ?? ''),
     ];
 }
@@ -33,9 +34,10 @@ try {
     $pdo = getDbConnection();
 
     if ($method === 'GET') {
-        $sql = 'SELECT v.*, vt.name AS vehicle_type_name
+        $sql = 'SELECT v.*, vt.name AS vehicle_type_name, u.avatar_url AS owner_avatar_url
                 FROM vehicles v
-                JOIN vehicle_types vt ON vt.id = v.vehicle_type_id';
+                JOIN vehicle_types vt ON vt.id = v.vehicle_type_id
+                LEFT JOIN users u ON u.id = v.user_id';
         $params = [];
         $userIdFilter = (int) ($_GET['userId'] ?? 0);
         if (!$isStaff) {
@@ -148,8 +150,10 @@ try {
         }
 
         $fetch = $pdo->prepare(
-            'SELECT v.*, vt.name AS vehicle_type_name
-             FROM vehicles v JOIN vehicle_types vt ON vt.id = v.vehicle_type_id
+            'SELECT v.*, vt.name AS vehicle_type_name, u.avatar_url AS owner_avatar_url
+             FROM vehicles v
+             JOIN vehicle_types vt ON vt.id = v.vehicle_type_id
+             LEFT JOIN users u ON u.id = v.user_id
              WHERE v.id = ? LIMIT 1'
         );
         $fetch->execute([$id]);

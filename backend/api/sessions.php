@@ -6,6 +6,7 @@ require_once __DIR__ . '/../lib/fee_calculator.php';
 require_once __DIR__ . '/../lib/validators.php';
 require_once __DIR__ . '/../lib/reservations_helper.php';
 require_once __DIR__ . '/../lib/session_helpers.php';
+require_once __DIR__ . '/../lib/audit_helper.php';
 
 bootstrapApi(['GET', 'POST', 'PUT', 'OPTIONS']);
 
@@ -175,6 +176,18 @@ try {
                 jsonError('This plate number already has an active parked session.', 409, 'DUPLICATE_ACTIVE_PLATE');
             }
 
+            $watchlistEntry = findActiveWatchlistEntry($pdo, $plate);
+            $overrideWatchlist = (bool) ($data['overrideWatchlist'] ?? false);
+            if ($watchlistEntry !== null && $watchlistEntry['severity'] === 'blocked' && !($isAdmin && $overrideWatchlist)) {
+                $pdo->rollBack();
+                jsonError(
+                    'Entry blocked by campus security watchlist: ' . $watchlistEntry['reason'],
+                    403,
+                    'WATCHLIST_BLOCKED',
+                    ['watchlist' => $watchlistEntry]
+                );
+            }
+
             $vehStmt = $pdo->prepare('SELECT id FROM vehicles WHERE UPPER(plate_number) = UPPER(?) LIMIT 1');
             $vehStmt->execute([$plate]);
             $vehRow = $vehStmt->fetch();
@@ -209,11 +222,17 @@ try {
 
             $pdo->commit();
 
+            if ($watchlistEntry !== null) {
+                $act = $watchlistEntry['severity'] === 'blocked' ? 'WATCHLIST_ADMIN_OVERRIDE' : 'WATCHLIST_ALERT_CHECKIN';
+                recordAuditLog($pdo, $user, $act, $plate, "Ref {$refNumber} — {$watchlistEntry['reason']}");
+            }
+
             $fetch = $pdo->prepare(sessionSelectBase() . ' WHERE ps.id = ? LIMIT 1');
             $fetch->execute([$sessionId]);
             jsonResponse([
                 'message' => 'Vehicle checked in successfully.',
                 'session' => formatSessionRow($fetch->fetch()),
+                'watchlistAlert' => $watchlistEntry,
             ], 201);
         } catch (Throwable $txErr) {
             if ($pdo->inTransaction()) {
@@ -316,6 +335,11 @@ try {
                 ->execute([$exitTime, (int) $row['slot_id']]);
 
             $pdo->commit();
+
+            if ($manualAdjustment !== 0.0 || $lostTicket) {
+                $act = $lostTicket ? 'LOST_TICKET_SETTLED' : 'FEE_ADJUSTMENT';
+                recordAuditLog($pdo, $user, $act, (string) $row['reference_number'], sprintf('Adj %.2f (%s)', $manualAdjustment, $adjustmentReason));
+            }
 
             $completed = $pdo->prepare(sessionSelectBase() . ' WHERE ps.id = ? LIMIT 1');
             $completed->execute([(int) $row['id']]);

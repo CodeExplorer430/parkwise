@@ -5,6 +5,7 @@ require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../lib/fee_calculator.php';
 require_once __DIR__ . '/../lib/validators.php';
 require_once __DIR__ . '/../lib/reservations_helper.php';
+require_once __DIR__ . '/../lib/audit_helper.php';
 
 bootstrapApi(['GET', 'POST', 'PUT', 'OPTIONS']);
 
@@ -114,7 +115,7 @@ try {
     }
 
     if ($method === 'PUT') {
-        requireRole(['admin', 'attendant']);
+        $actor = requireRole(['admin', 'attendant']);
         $data = readJsonBody();
         $slotId = (int) ($data['id'] ?? 0);
         $status = (string) ($data['status'] ?? '');
@@ -123,7 +124,7 @@ try {
             jsonError('Valid slot id and status (available, reserved, maintenance) are required.', 400, 'VALIDATION_ERROR');
         }
 
-        $stmt = $pdo->prepare('SELECT id, status, current_session_id FROM parking_slots WHERE id = ? LIMIT 1');
+        $stmt = $pdo->prepare('SELECT id, slot_code, status, current_session_id FROM parking_slots WHERE id = ? LIMIT 1');
         $stmt->execute([$slotId]);
         $slot = $stmt->fetch();
         if (!$slot) {
@@ -135,6 +136,9 @@ try {
 
         $pdo->prepare('UPDATE parking_slots SET status = ?, updated_at = ? WHERE id = ?')
             ->execute([$status, nowTimestamp(), $slotId]);
+        if ($status === 'maintenance' || $slot['status'] === 'maintenance') {
+            recordAuditLog($pdo, $actor, 'SLOT_STATUS_CHANGED', (string) $slot['slot_code'], "Status {$slot['status']} -> {$status}");
+        }
         jsonResponse(['message' => 'Slot status updated successfully.']);
     }
 

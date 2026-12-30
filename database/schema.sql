@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `phone` VARCHAR(32) NOT NULL DEFAULT '',
   `department_or_course` VARCHAR(120) NOT NULL DEFAULT '',
   `address` VARCHAR(255) NOT NULL DEFAULT '',
+  `avatar_url` MEDIUMTEXT NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -172,6 +173,33 @@ CREATE TABLE IF NOT EXISTS `bay_reservations` (
   CONSTRAINT `fk_res_vehicle` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `plate_watchlist` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `plate_number` VARCHAR(24) NOT NULL,
+  `severity` ENUM('notice', 'warning', 'blocked') NOT NULL DEFAULT 'warning',
+  `reason` VARCHAR(255) NOT NULL,
+  `active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_by` INT UNSIGNED NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_watchlist_plate` (`plate_number`),
+  CONSTRAINT `fk_watchlist_creator` FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `audit_logs` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `actor_user_id` INT UNSIGNED NULL,
+  `actor_name` VARCHAR(120) NOT NULL DEFAULT 'System',
+  `action` VARCHAR(64) NOT NULL,
+  `target` VARCHAR(120) NOT NULL DEFAULT '',
+  `details` VARCHAR(255) NOT NULL DEFAULT '',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_audit_created` (`created_at`),
+  CONSTRAINT `fk_audit_actor` FOREIGN KEY (`actor_user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ---------------------------------------------------------------------------
 -- Synthetic BCP Millionaire's Village Campus Seed Data (No Real PII)
 -- Demo Passwords:
@@ -320,3 +348,10 @@ UPDATE `parking_slots` SET `status` = 'occupied', `current_session_id` = 22 WHER
 UPDATE `parking_slots` SET `status` = 'occupied', `current_session_id` = 23 WHERE `slot_code` = 'VIP-01' AND `current_session_id` IS NULL;
 UPDATE `parking_slots` SET `status` = 'occupied', `current_session_id` = 24 WHERE `slot_code` = 'B-01'   AND `current_session_id` IS NULL;
 UPDATE `parking_slots` SET `status` = 'reserved'                             WHERE `slot_code` = 'VIP-02' AND `status` = 'available';
+
+INSERT IGNORE INTO `plate_watchlist` (`id`, `plate_number`, `severity`, `reason`, `active`, `created_by`) VALUES
+  (1, 'NCB-8812', 'warning', 'Repeated overstay (>5 hrs) — remind driver of campus closing hours.', 1, 1);
+
+INSERT IGNORE INTO `audit_logs` (`id`, `actor_user_id`, `actor_name`, `action`, `target`, `details`) VALUES
+  (1, 1, 'Engr. Roberto Mendoza', 'WATCHLIST_ADDED', 'NCB-8812', 'Flagged warning: repeated overstay reminder.'),
+  (2, 1, 'Engr. Roberto Mendoza', 'FEE_ADJUSTMENT', 'BCP-20261226-L925', 'Manual adjustment -20.00 (Campus event volunteer waiver).');

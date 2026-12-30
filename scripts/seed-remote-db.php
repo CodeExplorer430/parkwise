@@ -127,12 +127,26 @@ try {
     }
 
     $pdo->exec('USE `' . str_replace('`', '', $dbName) . '`');
+
+    // Idempotent additive column migrations for existing databases
+    $colCheck = $pdo->prepare(
+        'SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = \'users\' AND COLUMN_NAME = \'avatar_url\''
+    );
+    $colCheck->execute([$dbName]);
+    if ((int) $colCheck->fetchColumn() === 0) {
+        $pdo->exec('ALTER TABLE `users` ADD COLUMN `avatar_url` MEDIUMTEXT NULL AFTER `address`');
+        $executed++;
+    }
+
     $counts = [
         'users' => (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn(),
         'vehicle_types' => (int) $pdo->query('SELECT COUNT(*) FROM vehicle_types')->fetchColumn(),
         'parking_slots' => (int) $pdo->query('SELECT COUNT(*) FROM parking_slots')->fetchColumn(),
         'vehicles' => (int) $pdo->query('SELECT COUNT(*) FROM vehicles')->fetchColumn(),
         'parking_sessions' => (int) $pdo->query('SELECT COUNT(*) FROM parking_sessions')->fetchColumn(),
+        'plate_watchlist' => (int) $pdo->query('SELECT COUNT(*) FROM plate_watchlist')->fetchColumn(),
+        'audit_logs' => (int) $pdo->query('SELECT COUNT(*) FROM audit_logs')->fetchColumn(),
     ];
 
     echo "Seeded remote database '{$dbName}' cleanly ({$executed} statements executed).\n";

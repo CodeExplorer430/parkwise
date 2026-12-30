@@ -60,6 +60,7 @@ try {
         'phone' => $phone,
         'departmentOrCourse' => $departmentOrCourse,
         'address' => $address,
+        'avatarUrl' => null,
     ];
 
     jsonResponse([

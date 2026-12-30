@@ -24,7 +24,7 @@ try {
     enforceRateLimit($pdo, 'login', $identifier, 5, 600);
 
     $stmt = $pdo->prepare(
-        'SELECT id, full_name, username, email, password_hash, role, phone, department_or_course, address
+        'SELECT id, full_name, username, email, password_hash, role, phone, department_or_course, address, avatar_url
          FROM users
          WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?)
          LIMIT 1'

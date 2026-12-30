@@ -172,6 +172,7 @@ function formatUserPayload(array $row): array
         'phone' => (string) ($row['phone'] ?? ''),
         'departmentOrCourse' => (string) ($row['department_or_course'] ?? ''),
         'address' => (string) ($row['address'] ?? ''),
+        'avatarUrl' => isset($row['avatar_url']) && $row['avatar_url'] !== '' ? (string) $row['avatar_url'] : null,
     ];
 }
 

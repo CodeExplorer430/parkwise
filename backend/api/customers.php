@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../lib/validators.php';
+require_once __DIR__ . '/../lib/audit_helper.php';
 
 bootstrapApi(['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']);
 
@@ -20,6 +21,7 @@ function formatCustomerRow(array $row): array
         'phone' => (string) ($row['phone'] ?? ''),
         'departmentOrCourse' => (string) ($row['department_or_course'] ?? ''),
         'address' => (string) ($row['address'] ?? ''),
+        'avatarUrl' => isset($row['avatar_url']) && $row['avatar_url'] !== '' ? (string) $row['avatar_url'] : null,
         'vehicleCount' => (int) ($row['vehicle_count'] ?? 0),
         'sessionCount' => (int) ($row['session_count'] ?? 0),
         'totalSpent' => round((float) ($row['total_spent'] ?? 0), 2),
@@ -32,7 +34,7 @@ try {
 
     if ($method === 'GET') {
         $sql = 'SELECT u.id, u.full_name, u.username, u.email, u.role, u.phone,
-                       u.department_or_course, u.address, u.created_at,
+                       u.department_or_course, u.address, u.avatar_url, u.created_at,
                        (SELECT COUNT(*) FROM vehicles v WHERE v.user_id = u.id) AS vehicle_count,
                        (SELECT COUNT(*) FROM parking_sessions ps JOIN vehicles v ON v.id = ps.vehicle_id WHERE v.user_id = u.id) AS session_count,
                        (SELECT COALESCE(SUM(ps.amount_due), 0) FROM parking_sessions ps JOIN vehicles v ON v.id = ps.vehicle_id WHERE v.user_id = u.id AND ps.status = \'completed\') AS total_spent
@@ -124,6 +126,9 @@ try {
         }
         if ($stmt->rowCount() === 0) {
             jsonError('User account not found.', 404, 'NOT_FOUND');
+        }
+        if ($newPassword !== '') {
+            recordAuditLog($pdo, $admin, 'ADMIN_PASSWORD_RESET', "User #{$id} ({$fullName})", 'Administrator reset user password.');
         }
 
         jsonResponse(['message' => $newPassword !== '' ? 'User account & password updated.' : 'User account updated.']);

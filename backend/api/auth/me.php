@@ -17,7 +17,7 @@ if ($method === 'GET') {
     try {
         $pdo = getDbConnection();
         $stmt = $pdo->prepare(
-            'SELECT id, full_name, username, email, role, phone, department_or_course, address
+            'SELECT id, full_name, username, email, role, phone, department_or_course, address, avatar_url
              FROM users WHERE id = ? LIMIT 1'
         );
         $stmt->execute([(int) $sessionUser['id']]);
@@ -42,18 +42,29 @@ if ($method === 'PUT') {
     $phone = optionalString($data, 'phone', 32);
     $departmentOrCourse = optionalString($data, 'departmentOrCourse', 120);
     $address = optionalString($data, 'address', 255);
+    $hasAvatarKey = array_key_exists('avatarUrl', $data);
+    $avatarUrl = $hasAvatarKey ? validateAvatarDataUrl($data['avatarUrl']) : null;
 
     try {
         $pdo = getDbConnection();
-        $stmt = $pdo->prepare(
-            'UPDATE users
-             SET full_name = ?, phone = ?, department_or_course = ?, address = ?, updated_at = ?
-             WHERE id = ?'
-        );
-        $stmt->execute([$fullName, $phone, $departmentOrCourse, $address, nowTimestamp(), (int) $sessionUser['id']]);
+        if ($hasAvatarKey) {
+            $stmt = $pdo->prepare(
+                'UPDATE users
+                 SET full_name = ?, phone = ?, department_or_course = ?, address = ?, avatar_url = ?, updated_at = ?
+                 WHERE id = ?'
+            );
+            $stmt->execute([$fullName, $phone, $departmentOrCourse, $address, $avatarUrl, nowTimestamp(), (int) $sessionUser['id']]);
+        } else {
+            $stmt = $pdo->prepare(
+                'UPDATE users
+                 SET full_name = ?, phone = ?, department_or_course = ?, address = ?, updated_at = ?
+                 WHERE id = ?'
+            );
+            $stmt->execute([$fullName, $phone, $departmentOrCourse, $address, nowTimestamp(), (int) $sessionUser['id']]);
+        }
 
         $fetch = $pdo->prepare(
-            'SELECT id, full_name, username, email, role, phone, department_or_course, address
+            'SELECT id, full_name, username, email, role, phone, department_or_course, address, avatar_url
              FROM users WHERE id = ? LIMIT 1'
         );
         $fetch->execute([(int) $sessionUser['id']]);
