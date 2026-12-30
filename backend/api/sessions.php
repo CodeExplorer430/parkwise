@@ -118,6 +118,7 @@ try {
 
             // Check if this plate holds an active 30-min bay reservation and auto-claim that reserved bay
             $matchedResId = null;
+            $matchedResSlotId = null;
             try {
                 $resStmt = $pdo->prepare(
                     "SELECT id, slot_id FROM bay_reservations WHERE UPPER(plate_number) = UPPER(?) AND status = 'active' ORDER BY id DESC LIMIT 1{$forUpdate}"
@@ -126,8 +127,9 @@ try {
                 $resRow = $resStmt->fetch();
                 if ($resRow) {
                     $matchedResId = (int) $resRow['id'];
+                    $matchedResSlotId = (int) $resRow['slot_id'];
                     if ($autoAssign || $slotId <= 0) {
-                        $slotId = (int) $resRow['slot_id'];
+                        $slotId = $matchedResSlotId;
                         $autoAssign = false;
                     }
                 }
@@ -144,12 +146,12 @@ try {
                 $findSlot->execute($zones);
                 $picked = $findSlot->fetch();
                 if (!$picked) {
-                    $fallback = $pdo->query("SELECT id FROM parking_slots WHERE status = 'available' AND current_session_id IS NULL ORDER BY id ASC LIMIT 1{$forUpdate}")->fetch();
-                    $picked = $fallback ?: null;
-                }
-                if (!$picked) {
                     $pdo->rollBack();
-                    jsonError('No available parking bays remain on campus.', 409, 'NO_AVAILABLE_SLOTS');
+                    jsonError(
+                        'No compatible parking bays are currently available for this vehicle class. Disable Auto-Assign to manually choose a safe alternate bay.',
+                        409,
+                        'NO_COMPATIBLE_SLOTS'
+                    );
                 }
                 $slotId = (int) $picked['id'];
             } else {
@@ -160,7 +162,7 @@ try {
                     $pdo->rollBack();
                     jsonError('Selected parking bay does not exist.', 404, 'SLOT_NOT_FOUND');
                 }
-                $allowedReservedClaim = ($matchedResId !== null && $slot['status'] === 'reserved');
+                $allowedReservedClaim = ($matchedResId !== null && $matchedResSlotId === $slotId && $slot['status'] === 'reserved');
                 if (($slot['status'] !== 'available' && !$allowedReservedClaim) || $slot['current_session_id'] !== null) {
                     $pdo->rollBack();
                     jsonError('Selected parking bay is no longer available.', 409, 'SLOT_UNAVAILABLE');
@@ -216,8 +218,18 @@ try {
             $pdo->prepare('UPDATE parking_slots SET status = \'occupied\', current_session_id = ?, updated_at = ? WHERE id = ?')
                 ->execute([$sessionId, $entryTime, $slotId]);
             if ($matchedResId !== null) {
-                $pdo->prepare('UPDATE bay_reservations SET status = \'fulfilled\' WHERE id = ?')
-                    ->execute([$matchedResId]);
+                if ($matchedResSlotId === $slotId) {
+                    $pdo->prepare('UPDATE bay_reservations SET status = \'fulfilled\' WHERE id = ?')
+                        ->execute([$matchedResId]);
+                } else {
+                    $pdo->prepare('UPDATE bay_reservations SET status = \'cancelled\' WHERE id = ?')
+                        ->execute([$matchedResId]);
+                    if ($matchedResSlotId !== null) {
+                        $pdo->prepare(
+                            'UPDATE parking_slots SET status = \'available\', updated_at = ? WHERE id = ? AND status = \'reserved\' AND current_session_id IS NULL'
+                        )->execute([$entryTime, $matchedResSlotId]);
+                    }
+                }
             }
 
             $pdo->commit();
@@ -315,7 +327,7 @@ try {
                 (int) ($row['grace_minutes'] ?? 0),
                 $manualAdjustment
             );
-            $isExempt = $row['pass_category'] === 'vip' || $amountDue <= 0.0;
+            $isExempt = ($row['pass_category'] === 'vip' && $amountDue <= 0.0) || $amountDue <= 0.0;
             $paymentStatus = $isExempt ? 'exempt' : 'paid';
             $finalMethod = $isExempt ? 'exempt' : $paymentMethod;
             $receiptNumber = generateReceiptNumber();

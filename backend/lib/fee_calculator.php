@@ -39,7 +39,7 @@ function computeParkingFee(
     float $manualAdjustment = 0.0
 ): float {
     if ($passCategory === 'vip') {
-        return 0.0;
+        return round(max(0.0, $manualAdjustment), 2);
     }
 
     $safeMinutes = max(1, $durationMinutes);

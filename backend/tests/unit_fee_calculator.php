@@ -36,7 +36,8 @@ assertEqual(computeParkingFee(150, 'guest', 40.0, 20.0, 220.0, 50, 1.0, 15, 25.0
 // 3. BCP Sticker discounts & VIP exemption
 assertEqual(computeParkingFee(150, 'sticker', 40.0, 20.0, 220.0, 50, 1.0, 15), 40.0, 'Sticker 50% discount applied');
 assertEqual(computeParkingFee(150, 'sticker', 5.0, 5.0, 20.0, 100, 1.0, 60), 0.0, 'Bicycle/e-bike 100% sticker discount free');
-assertEqual(computeParkingFee(300, 'vip', 40.0, 20.0, 220.0, 50, 1.5, 15), 0.0, 'VIP always exempt (0.00)');
+assertEqual(computeParkingFee(300, 'vip', 40.0, 20.0, 220.0, 50, 1.5, 15), 0.0, 'VIP stay exempt (0.00)');
+assertEqual(computeParkingFee(300, 'vip', 40.0, 20.0, 220.0, 50, 1.5, 15, 50.0), 50.0, 'VIP Lost Ticket (+50) surcharge still billed honestly');
 
 // 4. Duration, Reference & Official Receipt formats
 assertEqual(calculateDurationMinutes('2026-12-30 08:00:00', '2026-12-30 08:00:10'), 1, 'Sub-minute clamps to 1 min');

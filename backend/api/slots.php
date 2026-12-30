@@ -136,6 +136,14 @@ try {
 
         $pdo->prepare('UPDATE parking_slots SET status = ?, updated_at = ? WHERE id = ?')
             ->execute([$status, nowTimestamp(), $slotId]);
+        if ($slot['status'] === 'reserved' && $status !== 'reserved') {
+            try {
+                $pdo->prepare('UPDATE bay_reservations SET status = \'cancelled\' WHERE slot_id = ? AND status = \'active\'')
+                    ->execute([$slotId]);
+            } catch (Throwable $e) {
+                // Ignore if bay_reservations table not migrated
+            }
+        }
         if ($status === 'maintenance' || $slot['status'] === 'maintenance') {
             recordAuditLog($pdo, $actor, 'SLOT_STATUS_CHANGED', (string) $slot['slot_code'], "Status {$slot['status']} -> {$status}");
         }

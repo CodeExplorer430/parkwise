@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/bootstrap.php';
+require_once __DIR__ . '/../lib/reservations_helper.php';
 
 bootstrapApi(['GET', 'OPTIONS']);
 
@@ -23,6 +24,7 @@ $daysBack = match ($period) {
 
 try {
     $pdo = getDbConnection();
+    expireStaleReservations($pdo);
 
     // 1. Slot & zone occupancy counts
     $slotRows = $pdo->query('SELECT id, slot_code, zone, status FROM parking_slots')->fetchAll();
@@ -60,7 +62,8 @@ try {
     )->fetchAll();
 
     $todayStr = date('Y-m-d');
-    $cutoffTs = strtotime("-{$daysBack} days");
+    $startDateStr = date('Y-m-d', strtotime('-' . ($daysBack - 1) . ' days'));
+    $cutoffTs = strtotime($startDateStr . ' 00:00:00');
     $todayRevenue = 0.0;
     $periodRevenue = 0.0;
     $totalCompletedDuration = 0;

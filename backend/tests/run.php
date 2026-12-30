@@ -314,54 +314,9 @@ try {
     ]), $rateJar);
     check($rateLimited['status'] === 429, 'Login brute-force rate limit triggers HTTP 429 after 5 failed attempts');
 
-    // 8. Spec 006: Avatar Upload Validation, Self-Service Change Password, Watchlist, Public Occupancy & Audit Logs
-    $pngChunk = static function (string $t, string $d): string {
-        return pack('N', strlen($d)) . $t . $d . pack('N', crc32($t . $d));
-    };
-    $raw16 = str_repeat("\x00" . str_repeat("\x0B\x2A\x5B", 16), 16);
-    $validPngDataUrl = 'data:image/png;base64,' . base64_encode(
-        "\x89PNG\r\n\x1a\n"
-        . $pngChunk('IHDR', pack('NNCCCCC', 16, 16, 8, 2, 0, 0, 0))
-        . $pngChunk('IDAT', gzcompress($raw16))
-        . $pngChunk('IEND', '')
-    );
-
-    $badAvatar = httpRequest('PUT', "{$baseUrl}/auth/me.php", json_encode([
-        'fullName' => 'Paolo Santos', 'phone' => '0917-845-2210', 'departmentOrCourse' => 'BSIT', 'address' => 'QC',
-        'avatarUrl' => 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
-    ]), $cookieCustomer);
-    check($badAvatar['status'] === 400, 'SVG profile avatar payload rejected (400)');
-    $okAvatar = httpRequest('PUT', "{$baseUrl}/auth/me.php", json_encode([
-        'fullName' => 'Paolo Santos', 'phone' => '0917-845-2210', 'departmentOrCourse' => 'BSIT', 'address' => 'QC',
-        'avatarUrl' => $validPngDataUrl,
-    ]), $cookieCustomer);
-    check($okAvatar['status'] === 200 && ($okAvatar['json']['user']['avatarUrl'] ?? '') === $validPngDataUrl, 'Valid 16x16 PNG profile avatar persisted in DB');
-    $clearAvatar = httpRequest('PUT', "{$baseUrl}/auth/me.php", json_encode([
-        'fullName' => 'Paolo Santos', 'phone' => '0917-845-2210', 'departmentOrCourse' => 'BSIT', 'address' => 'QC',
-        'avatarUrl' => null,
-    ]), $cookieCustomer);
-    check($clearAvatar['status'] === 200 && array_key_exists('avatarUrl', $clearAvatar['json']['user'] ?? []) && $clearAvatar['json']['user']['avatarUrl'] === null, 'Profile avatar cleared cleanly');
-    $badPw = httpRequest('PUT', "{$baseUrl}/auth/change_password.php", json_encode([
-        'currentPassword' => 'WrongCurrent!', 'newPassword' => 'NewPass@2026', 'confirmPassword' => 'NewPass@2026',
-    ]), $cookieCustomer);
-    check($badPw['status'] === 401, 'Change password rejects incorrect current password (401)');
-    $wlAdd = httpRequest('POST', "{$baseUrl}/watchlist.php", json_encode([
-        'plateNumber' => 'BLK-909', 'severity' => 'blocked', 'reason' => 'Unsettled prior campus violation',
-    ]), $cookieAdmin);
-    check($wlAdd['status'] === 201, 'Admin flags blocked plate BLK-909 on security watchlist (201)');
-    $wlBlock = httpRequest('POST', "{$baseUrl}/sessions.php", json_encode([
-        'autoAssign' => true, 'plateNumber' => 'BLK-909', 'vehicleTypeId' => 'car_suv', 'passCategory' => 'guest',
-    ]), $cookieAttendant);
-    check($wlBlock['status'] === 403 && ($wlBlock['json']['code'] ?? '') === 'WATCHLIST_BLOCKED', 'Gate Time-In blocks watchlisted plate for attendant (403)');
-    $wlOverride = httpRequest('POST', "{$baseUrl}/sessions.php", json_encode([
-        'autoAssign' => true, 'plateNumber' => 'BLK-909', 'vehicleTypeId' => 'car_suv', 'passCategory' => 'guest', 'overrideWatchlist' => true,
-    ]), $cookieAdmin);
-    check($wlOverride['status'] === 201 && ($wlOverride['json']['watchlistAlert']['plateNumber'] ?? '') === 'BLK-909', 'Admin can override blocked watchlist plate with audit log (201)');
-    $pubOcc = httpRequest('GET', "{$baseUrl}/public_occupancy.php", null, '');
-    check($pubOcc['status'] === 200 && isset($pubOcc['json']['totals']['total'], $pubOcc['json']['zones']), 'Public /public_occupancy.php works without auth for /kiosk (200)');
-    check(httpRequest('GET', "{$baseUrl}/audit_logs.php", null, $cookieAttendant)['status'] === 403, 'Audit logs restricted to admin only (403)');
-    $auditRes = httpRequest('GET', "{$baseUrl}/audit_logs.php", null, $cookieAdmin);
-    check($auditRes['status'] === 200 && count($auditRes['json']['logs'] ?? []) >= 2, 'Admin reads immutable audit_logs trail (200)');
+    // 8 & 9. Spec 006 + Spec 007 integration & business-logic regression guards
+    require_once __DIR__ . '/suite_spec006_007.php';
+    runSpec006And007Checks($baseUrl, $cookieAdmin, $cookieAttendant, $cookieCustomer, $newBayId, $slotsRes);
 
     check(httpRequest('POST', "{$baseUrl}/auth/logout.php", null, $cookieAdmin)['status'] === 200, 'Admin logout succeeds');
     check(httpRequest('GET', "{$baseUrl}/customers.php", null, $cookieAdmin)['status'] === 401, 'Logged-out session denied (401)');

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../lib/fee_calculator.php';
+require_once __DIR__ . '/../lib/reservations_helper.php';
 
 bootstrapApi(['GET', 'OPTIONS']);
 
@@ -15,6 +16,7 @@ $isStaff = in_array($user['role'], ['admin', 'attendant'], true);
 
 try {
     $pdo = getDbConnection();
+    expireStaleReservations($pdo);
     $alerts = [];
 
     // 1. Overstay alerts for active parked sessions exceeding vehicle_type overstay threshold
@@ -65,15 +67,25 @@ try {
                 $zoneOcc[$zone] = ($zoneOcc[$zone] ?? 0) + 1;
             }
         }
+        $zoneLabels = [
+            'bicycle_ebike' => 'Bicycle / E-Bike',
+            'motorcycle' => 'Motorcycle (2W)',
+            'tricycle_etrike' => 'Tricycle / E-Trike',
+            'car_suv' => 'Car / SUV (4W)',
+            'van_service' => 'Service Van',
+            'vip' => 'VIP Bay',
+            'pwd' => 'PWD Accessible',
+        ];
         foreach ($zoneTotals as $zone => $total) {
             $occ = $zoneOcc[$zone] ?? 0;
             $pct = $total > 0 ? ($occ / $total) * 100 : 0;
             if ($pct >= 85.0) {
+                $label = $zoneLabels[$zone] ?? $zone;
                 $alerts[] = [
                     'id' => 'capacity-' . $zone,
                     'type' => 'capacity',
                     'severity' => 'medium',
-                    'title' => sprintf('Zone Near Capacity: %s', $zone),
+                    'title' => sprintf('Zone Near Capacity: %s', $label),
                     'message' => sprintf('%d of %d bays occupied (%.0f%%).', $occ, $total, $pct),
                     'timestamp' => nowTimestamp(),
                     'referenceNumber' => null,

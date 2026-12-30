@@ -4,6 +4,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../lib/validators.php';
 require_once __DIR__ . '/../lib/reservations_helper.php';
+require_once __DIR__ . '/../lib/session_helpers.php';
+require_once __DIR__ . '/../lib/audit_helper.php';
 
 bootstrapApi(['GET', 'POST', 'DELETE', 'OPTIONS']);
 
@@ -104,9 +106,26 @@ try {
                 jsonError('VIP bays can only be reserved by campus security staff.', 403, 'FORBIDDEN');
             }
 
-            $vehStmt = $pdo->prepare('SELECT id FROM vehicles WHERE UPPER(plate_number) = UPPER(?) LIMIT 1');
+            $watchlistEntry = findActiveWatchlistEntry($pdo, $plate);
+            if ($watchlistEntry !== null && $watchlistEntry['severity'] === 'blocked' && !$isStaff) {
+                $pdo->rollBack();
+                jsonError('Reservation blocked by campus security watchlist: ' . $watchlistEntry['reason'], 403, 'WATCHLIST_BLOCKED');
+            }
+
+            $vehStmt = $pdo->prepare('SELECT id, vehicle_type_id, pass_category FROM vehicles WHERE UPPER(plate_number) = UPPER(?) LIMIT 1');
             $vehStmt->execute([$plate]);
             $veh = $vehStmt->fetch();
+            if ($veh && !$isStaff) {
+                $allowedZones = preferredZonesForVehicle((string) $veh['vehicle_type_id'], (string) $veh['pass_category']);
+                if (!in_array((string) $slot['zone'], $allowedZones, true)) {
+                    $pdo->rollBack();
+                    jsonError(
+                        "Bay {$slot['slot_code']} ({$slot['zone']}) is not compatible with vehicle {$plate}.",
+                        409,
+                        'INCOMPATIBLE_BAY_ZONE'
+                    );
+                }
+            }
 
             $code = generateReservationCode();
             $expiresAt = date('Y-m-d H:i:s', time() + ($holdMinutes * 60));

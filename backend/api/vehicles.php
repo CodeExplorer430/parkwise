@@ -111,6 +111,9 @@ try {
                 $ownerName,
             ]);
             $id = (int) $pdo->lastInsertId();
+            $pdo->prepare(
+                'UPDATE parking_sessions SET vehicle_id = ? WHERE UPPER(plate_number) = UPPER(?) AND vehicle_id IS NULL'
+            )->execute([$id, $plate]);
             $status = 201;
             $msg = 'Vehicle registered successfully.';
         } else {
