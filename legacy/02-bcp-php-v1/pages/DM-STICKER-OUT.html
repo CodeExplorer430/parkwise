@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Duration Management</title>
+    <link rel="stylesheet" href="../assets/css/DM-STICKER-OUT.css" />
+  </head>
+  <body>
+    <a href="../pages/dashboard.php">
+      <img src="../assets/images/backback.png" class="back1" width="50" height="50" />
+    </a>
+    <a href="../pages/dashboard.php">
+      <img src="../assets/images/icons8-home-64.png" class="home1" width="50" height="50" />
+    </a>
+
+    <div id="details2">
+      <h1><b>CHECK</b></h1>
+      <h2><b>REFERENCE NUMBER :</b></h2>
+
+      <!-- Input field for entering reference number -->
+      <form action="../includes/dm_sticker_out.php" method="post">
+        <input type="text" id="sticker_number" name="sticker_number" placeholder="Enter Sticker Number">
+        <button><b>ENTER</b></button>
+      </form>
+    </div>
+
+    <div id="details">
+      <h3><b>DETAILS</b></h3>
+      <button type="submit" class="button2"><b>TIME OUT</b></button>
+    </div>
+  </body>
+</html>

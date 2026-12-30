@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vehicle Management</title>
+    <link rel="stylesheet" href="../assets/css/VM6.css" />
+  </head>
+  <body>
+    <div class="header"><a href="VM2.html"><img src="../assets/images/backback.png" width="50" height="50" /></a></div>
+    <div id="vehicleInfo">
+      <form action="../includes/add_vehicle.php" method="POST">
+        <input type="hidden" name="vehicleType" value="2-wheels" />
+        <label for="plateNo"><b>Plate No:</b></label>
+        <input type="text" id="plateNo" name="plateNo" required /><br /><br />
+        
+        <label for="vehicleColor"><b>Vehicle Color:</b></label>
+        <input type="text" id="vehicleColor" name="vehicleColor" /><br /><br />
+        
+        <label for="vehicleBrand"><b>Brand:</b></label>
+        <select id="vehicleBrand" name="vehicleBrand" required>
+            <option value="">--</option>
+            <option value="HONDA">HONDA</option>
+            <option value="YAMAHA">YAMAHA</option>
+            <option value="SUZUKI">SUZUKI</option>
+            <option value="BMW">BMW</option>
+        </select><br /><br />
+        
+        <label for="vehicleModel"><b>Model:</b></label>
+        <input type="text" id="vehicleModel" name="vehicleModel" required /><br /><br />
+        
+        <button class="submit-button" type="submit">SUBMIT</button>
+    </form> 
+    </div>
+    <h1><img src="../assets/images/8wheel.jpg" width="400" height="400" /></h1>
+  </body>
+  <script>
+    function submitForm() {
+        var form = document.querySelector('form');
+        var formData = new FormData(form);
+
+        fetch('../includes/add_vehicle.php', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.text())
+        .then(message => {
+            if (message.includes('success')) {
+                alert("Vehicle added successfully!");
+                window.location.href = 'dashboard.php'; // Redirect to dashboard.php
+            } else {
+                alert("Failed to add vehicle");
+            }
+        })
+        .catch(error => console.error(error));
+    }
+
+    document.querySelector('form').addEventListener('submit', function(event) {
+        event.preventDefault();
+        submitForm();
+    })
+  </script>
+</html>

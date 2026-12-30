@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Duration Management</title>
+    <link rel="stylesheet" href="../assets/css/DM-VIP-IN.css" />
+  </head>
+  <body>
+    <a href="dashboard.php">
+      <img src="../assets/images/backback.png" class="back1" width="50" height="50" />
+    </a>
+    <a href="TM.html">
+      <img src="../assets/images/icons8-home-64.png" class="home1" width="50" height="50" />
+    </a>
+    <div>
+      <h1><b>VIP</b></h1>
+      <h2><b>ENTER VIP NUMBER :</b></h2>
+      <form id="vip-in-form" action="../includes/dm_vip_in.php" method="post">
+        <input type="text" id="vip_number" name="vip_number" placeholder="Enter VIP Number">
+        <button><b>ENTER</b></button>
+      </form>
+    </div>
+    <div id="details">
+      <h3><b>DETAILS</b></h3>
+      <div id="current-time"></div>
+      <a href="TM2.html">
+        <button class="button2"><b>TIME IN</b></button>
+      </a>
+    </div>
+    <!-- Modal Dialog -->
+    <div class="modal fade" id="confirmModal" tabindex="-1" role="dialog" aria-labelledby="confirmModalLabel" aria-hidden="true">
+      <div class="modal-dialog" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="confirmModalLabel">Confirmation</h5>
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+          <div class="modal-body">
+            <p>VIP number <span id="vip-number"></span> has been successfully checked in at <span id="timing"></span>.</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
+
+<!-- Form Submission Script -->
+<script>
+  $(document).ready(function() {
+    $('#vip-in-form').submit(function(event) {
+      event.preventDefault();
+      var vipNumber = $('#vip_number').val();
+      var timing = $('#timing').val();
+
+      // Send AJAX request to submit form data
+      $.ajax({
+        type: 'POST',
+        url: '../includes/dm_vip_in.php',
+        data: {vip_number: vipNumber, timing: timing},
+        success: function(response) {
+          if (response == 'success') {
+            // Show confirmation modal
+            $('#confirmModal').modal('show');
+            $('#vip-number').text(vipNumber);
+            $('#timing').text(timing);
+          } else {
+            alert('Error checking in VIP');
+          }
+        }
+      });
+    });
+
+    // Get the current time
+    function getCurrentTime() {
+      var date = new Date();
+      var hours = date.getHours();
+      var minutes = date.getMinutes();
+      var seconds = date.getSeconds();
+
+      // Format the time
+      var time = hours + ":" + minutes + ":" + seconds;
+
+      // Update the current-time element
+      document.getElementById("current-time").textContent = "Current Time: " + time;
+
+      // Call the function again in one second
+      setTimeout(getCurrentTime, 1000);
+    }
+
+    // Call the function initially
+    getCurrentTime();
+  });
+</script>

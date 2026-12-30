@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vehicle Management</title>
+    <link rel="stylesheet" href="VM3.css" />
+  </head>
+  <body>
+    <div class="header"><a href="VM2.html"><img src="backback.png" width="50" height="50" /></a></div>
+    <div id="vehicleInfo">
+      <form action="connect.php" method="POST">
+        <label for="plateNo"
+          ><b
+            >Plate
+            No:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b
+          ></label
+        >
+        <input type="text" id="plateNo"  name="plateNo" required /><br /><br />
+        <label for="vehicleColor"
+          ><b>Vehicle Color:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b></label
+        >
+        <input type="Color Name" id="vehicleColor" name="vehicleColor" /><br /><br />
+        <label for="vehicleBrand"
+          ><b
+            >Brand:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b
+          ></label
+        >
+        <select type="Brand" id="vehicleBrand" name="vehicleBrand" required>
+          <option>--</option>
+          <option><b>HONDA</b></option>
+          <option><b>RUSI</b></option>
+          <option><b>YAMAHA</b></option>
+          <option><b>SUZUKI</b></option>
+          <option><b>KAWASAKI</b></option>
+          <option><b>BMW</b></option>
+        </select>
+        <br /><br />
+        <label for="vehicleModel"
+          ><b
+            >Model:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b
+          ></label
+        >
+        <input type="text" id="vehicleModel" name="vehicleModel" required/><br /><br />
+        <br /><br />
+          <button class="submit-button" type="submit">
+            SUBMIT
+          </button>
+        
+        </form>
+    </div>
+    <h1><img src="2wheel.jpg" width="400" height="380" /></h1>
+  </body>
+</html>

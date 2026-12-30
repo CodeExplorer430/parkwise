@@ -1,0 +1,81 @@
+* {
+    box-sizing: border-box;
+    padding: 0%;
+    margin: 0%;
+  }
+  
+  body {
+    background-image: url("BGG.jpg");
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    background-size: cover;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-family: Helvetica, Arial, sans-serif;
+    font-size: 20px;
+    overflow: hidden;
+  }
+  
+  .back1 {
+    background-color: rgba(255, 255, 255, 0.733);
+    border-radius: 20%;
+    position: absolute;
+    top: 20px;
+    left: 20px;
+  }
+  
+  .home1 {
+    background-color: rgba(255, 255, 255, 0.733);
+    border-radius: 20%;
+    position: absolute;
+    top: 20px;
+    right: 20px;
+  }
+  
+  .form-container {
+    background-color: rgba(240, 248, 255, 0.575);
+    padding: 20px;
+    width: 450px;
+    height: 375px;
+    border-radius: 4%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  
+  h1 {
+    text-align: center;
+    font-size: 50px;
+    margin-bottom: 20px;
+  }
+  
+  .input1 {
+    width: 200px;
+    height: 40px;
+    margin-bottom: 15px;
+  }
+
+  .input2 {
+    width: 200px;
+    height: 40px;
+    margin-bottom: 15px;
+    margin-left: 28px;
+  }
+  
+  button {
+    background-color: rgba(81, 255, 0, 0.884);
+    font-size: 35px;
+    padding-left: 20px;
+    padding-right: 20px;
+    border-radius: 20px;
+    cursor: pointer;
+  }
+  
+  h2, h3 {
+    margin: 5px 0;
+  }
+  
+  

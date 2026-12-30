@@ -1,0 +1,92 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-image: url("../images/BGG.jpg");
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: cover;
+  font-family: Helvetica, Arial, sans-serif;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  gap: 100px;
+}
+.header{
+  background-color: rgba(253, 254, 255, 0.9);
+  border-radius: 10px;
+  position: absolute;
+  top: 20px; 
+  left: 20px;
+}
+img {
+  width: auto;
+  background-color: rgba(255, 255, 255, 0.781);
+  border-radius: 10px;
+  display: block;
+  max-width: 100%; /* Ensure the image fits within the container */
+  max-height: 100%;
+}
+
+#vehicleInfo {
+  background-color: rgba(253, 254, 255, 0.9);
+  border: 5px solid #000a68;
+  padding: 40px;
+  width: 400px;
+  border-radius: 30px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  text-align: left;
+}
+
+label {
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 18px;
+  margin-bottom: 10px;
+  display: block;
+}
+
+input,
+select {
+  width: calc(100% - 20px);
+  padding: 10px;
+  font-size: 16px;
+  margin-bottom: 20px;
+  border: 2px solid #ccc;
+  border-radius: 5px;
+}
+
+input[type="color"] {
+  padding: 0;
+  height: 40px;
+  cursor: pointer;
+}
+
+button {
+  padding: 12px 20px;
+  font-size: 18px;
+  font-weight: bold;
+  margin: 20px auto;
+  cursor: pointer;
+  background-color: #2a7991;
+  color: #ffffff;
+  border: none;
+  border-radius: 25px;
+  display: block;
+  width: 100%;
+  transition: background-color 0.3s, box-shadow 0.3s;
+}
+
+button:hover {
+  background-color: #1d5b6c;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+h1 {
+  text-align: center;
+  margin-top: 20px;
+}

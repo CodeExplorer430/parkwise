@@ -1,0 +1,79 @@
+/* General Styles */
+body {
+  background-image: url("../images/BGG.jpg");
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: cover;
+  font-family: Helvetica, Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  color: #fff;
+  text-align: center;
+}
+
+header {
+  padding: 20px;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.back-btn img {
+  background-color: rgba(255, 255, 255, 0.8);
+  border-radius: 10px;
+  transition: all 0.3s ease;
+}
+
+.back-btn img:hover {
+  background-color: #81d6f0;
+  box-shadow: 0 0 10px #81d6f0;
+}
+
+/* Main Section */
+main {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 80vh;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+button {
+  padding: 16px 32px;
+  font-size: 24px;
+  border: 5px solid #1f95e4;
+  background-color: #2a7991;
+  color: white;
+  cursor: pointer;
+  border-radius: 8px;
+  width: 300px;
+  transition: all 0.4s ease;
+}
+
+button:hover {
+  background-color: #2a799171;
+  color: black;
+  border-radius: 50px;
+  box-shadow: 0 0 12px rgb(31, 53, 255);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .options {
+    gap: 20px;
+  }
+
+  button {
+    font-size: 20px;
+    width: 250px;
+  }
+
+  .back-btn img {
+    width: 40px;
+    height: 40px;
+  }
+}

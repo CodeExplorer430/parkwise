@@ -1,0 +1,53 @@
+/* General body styling */
+body {
+  background-image: url("BGG.jpg");
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: cover;
+  margin: 0;
+  font-family: Helvetica, Arial, sans-serif;
+  display: flex; 
+  justify-content: center;
+  align-items: center; 
+  flex-direction: column; 
+  height: 100vh;
+}
+img {
+  background-color: rgba(255, 255, 255, 0.781);
+  border-radius: 10px;
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  cursor: pointer;
+}
+
+img:hover {
+  background-color: #81d6f0a1;
+}
+
+button {
+  padding: 16px 32px;
+  font-size: 40px;
+  margin: 20px 0; 
+  transition-duration: 0.4s;
+  cursor: pointer;
+  width: 500px;
+  background-color: #2a7991;
+  color: rgb(254, 255, 255);
+  border: 5px solid #1f95e4;
+  border-radius: 10px;
+}
+
+button:hover {
+  background-color: #2a799171;
+  color: rgb(0, 0, 0);
+  border-radius: 50px;
+  box-shadow: 0px 0px 12px rgb(31, 53, 255);
+}
+h1, h2 {
+  margin: 0;
+}
+
+h1, h2 {
+  text-align: center;
+}

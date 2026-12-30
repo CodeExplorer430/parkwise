@@ -7,10 +7,25 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & Build Output
 node_modules
 dist
 dist-ssr
 *.local
+
+# Environment & Local Credentials (NEVER COMMIT)
+.env
+.env.*
+!.env.example
+backend/config/db.local.php
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Temporary Test Artifacts & Scratch
+.tmp/
+*.sqlite
+*.sqlite3
+*.cookiejar
 
 # Editor directories and files
 .vscode/*

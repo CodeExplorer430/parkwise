@@ -1,0 +1,109 @@
+body {
+  background-image: url("../images/BGG.jpg");
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: cover;
+  margin: 0;
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 20px;
+  display: flex; 
+  justify-content: center;
+  align-items: center; 
+  height: 100vh;
+  flex-direction: row;
+  gap: 20px;
+}
+
+.back1,
+.home1 {
+  background-color: rgba(255, 255, 255, 0.733);
+  border-radius: 20%;
+  position: absolute;
+  top: 20px;
+  cursor: pointer;
+}
+
+.back1 {
+  left: 20px;
+}
+
+.home1 {
+  right: 20px;
+}
+
+div {
+  background-color: rgba(240, 248, 255, 0.575);
+  padding: 20px;
+  width: 450px;
+  border-radius: 10px;
+  box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.2);
+  margin-bottom: 20px; 
+  text-align: center;
+}
+
+h1 {
+  font-size: 50px;
+  margin-bottom: 20px;
+}
+
+h2 {
+  font-size: 25px;
+  margin-bottom: 10px;
+}
+
+input {
+  width: 80%;
+  height: 40px;
+  font-size: 16px;
+  margin-bottom: 20px;
+  padding: 5px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  text-align: center;
+  font-weight: 500;
+}
+
+button {
+  background-color: rgba(0, 60, 255, 0.719);
+  font-size: 20px;
+  padding: 15px 30px;
+  border: none;
+  color: white;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+button:hover {
+  background-color: rgba(0, 60, 255, 0.9);
+  box-shadow: 0px 4px 6px rgba(0, 0, 0, 0.3);
+}
+
+#details {
+  background-color: aliceblue;
+  width: 350px;
+  padding: 20px;
+  border-radius: 10px;
+  box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.2);
+  text-align: center;
+}
+
+h3 {
+  font-size: 30px;
+  margin-bottom: 20px;
+}
+
+.button2 {
+  border-radius: 50px;
+  background-color: rgb(72, 253, 0);
+  font-size: 20px;
+  padding: 10px 30px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.button2:hover {
+  background-color: rgb(50, 200, 0);
+  box-shadow: 0px 4px 6px rgba(0, 0, 0, 0.3);
+}

@@ -1,0 +1,90 @@
+body {
+  background-image: url("BGG.jpg");
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: cover;
+  margin: 0;
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 20px;
+  display: flex;
+  justify-content: center; 
+  align-items: center; 
+  height: 100vh; 
+  flex-direction: column; 
+}
+.back1 {
+  background-color: rgba(255, 255, 255, 0.733);
+  border-radius: 10px;
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  cursor: pointer;
+}
+
+.home1 {
+  background-color: rgba(255, 255, 255, 0.733);
+  border-radius: 10px;
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  cursor: pointer;
+}
+
+h1 {
+  background-color: rgba(255, 255, 255, 0.61);
+  padding: 10px 20px;
+  color: rgb(1, 1, 70);
+  border-radius: 15px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.slot-container {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+
+#WHEEL, #WHEEEL, #WHEEEEL {
+  background-color: rgba(48, 153, 245, 0.575);
+  padding: 20px;
+  width: 350px;
+  height: 225px;
+  border-radius: 10px;
+  text-align: center;
+}
+h3 {
+  background-color: rgb(240, 248, 255);
+  color: rgb(0, 0, 0);
+  text-align: center;
+  padding: 5px;
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+
+h2 {
+  font-size: 25px;
+  margin: 10px 0;
+}
+
+output {
+  background-color: aliceblue;
+}
+
+button {
+  background-color: rgba(81, 255, 0, 0.884);
+  font-size: 20px;
+  padding: 10px 20px;
+  border-radius: 20px;
+  border: none;
+  cursor: pointer;
+}
+
+button:hover {
+  background-color: rgba(60, 200, 0, 0.9);
+  box-shadow: 0px 0px 10px rgba(60, 200, 0, 0.9);
+  transform: scale(1.05);
+}

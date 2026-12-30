@@ -1,0 +1,85 @@
+*{
+  font-family: 'Poppins',sans-serif;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  scroll-behavior: smooth;
+}
+body {
+  background-image: url("BGG.jpg");
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: 100% 100%;
+  overflow-y: hidden;
+  overflow-x: hidden;
+  font-family: Helvetica, Arrial, sans-serif;
+  font-size: 20px;
+  height: 100vh;
+}
+
+
+.form{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  
+}
+.userform{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 400px;
+}
+.loginform{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 400px;
+  height: 400px;
+  background-color: rgba(255, 255, 255, 0.6);
+  border-radius:20px ;
+  
+}
+h1,h2{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+h2{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 50px;
+}
+.ATTENDANT{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 50px;
+}
+label{
+  font-weight: 500;
+}
+.input1{
+  background-color: white;
+  border-width: 1px;
+  height: 23px;
+  margin-left: 2px;
+}
+.input2{  
+  background-color: white;
+  border-width: 1px;
+  height: 23px;
+}
+button{
+  color: #000000;
+  background: rgba(255, 255, 255, 0.6);
+  font-weight: bold;
+  border-radius: 5px;
+  padding: 10px 25px;
+  margin-left: 90px; 
+  margin-top: 10px;
+  font-size: 20px;
+  cursor:pointer ;
+}
