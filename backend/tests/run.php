@@ -251,8 +251,9 @@ try {
         $monthly['status'] === 200
         && ($monthly['json']['period'] ?? '') === 'monthly'
         && (int) ($monthly['json']['kpis']['totalSlots'] ?? 0) === $totalSlotCount
-        && count($monthly['json']['zoneOccupancy'] ?? []) >= 5,
-        'Monthly analytics & per-zone occupancy returned cleanly'
+        && count($monthly['json']['zoneOccupancy'] ?? []) >= 5
+        && isset($monthly['json']['paymentBreakdown']['cash'], $monthly['json']['paymentBreakdown']['gcash'], $monthly['json']['paymentBreakdown']['maya']),
+        'Monthly analytics, per-zone occupancy & paymentBreakdown returned cleanly'
     );
 
     // 7. Admin Add Bay + Logout

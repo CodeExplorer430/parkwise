@@ -15,8 +15,12 @@ function isAllowedCorsOrigin(string $origin): bool
     }
 
     $configured = trim((string) (getenv('PARKWISE_CORS_ORIGIN') ?: ''));
-    if ($configured !== '' && $origin === $configured) {
-        return true;
+    if ($configured !== '') {
+        foreach (explode(',', $configured) as $allowed) {
+            if (trim($allowed) === $origin) {
+                return true;
+            }
+        }
     }
 
     $parts = parse_url($origin);
@@ -66,7 +70,9 @@ function bootstrapApi(array $allowedMethods = ['GET', 'POST', 'PUT', 'DELETE', '
     }
 
     if (session_status() === PHP_SESSION_NONE) {
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        $forceSecure = strtolower((string) (getenv('PARKWISE_COOKIE_SECURE') ?: '')) === 'true';
+        $isHttps = $forceSecure
+            || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
         session_set_cookie_params([
             'lifetime' => 0,

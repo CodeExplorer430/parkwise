@@ -52,7 +52,8 @@ try {
 
     // 2. Session aggregations in PHP for MySQL/MariaDB/SQLite parity
     $sessions = $pdo->query(
-        'SELECT ps.pass_category, ps.entry_time, ps.exit_time, ps.duration_minutes, ps.amount_due, ps.status, ps.payment_method,
+        'SELECT ps.pass_category, ps.entry_time, ps.exit_time, ps.duration_minutes, ps.amount_due,
+                ps.manual_adjustment, ps.status, ps.payment_method, ps.payment_status,
                 s.slot_code, s.zone
          FROM parking_sessions ps
          JOIN parking_slots s ON s.id = ps.slot_id'
@@ -65,6 +66,14 @@ try {
     $totalCompletedDuration = 0;
     $completedCount = 0;
     $activeVehicles = 0;
+    $paymentBreakdown = [
+        'cash' => 0.0,
+        'gcash' => 0.0,
+        'maya' => 0.0,
+        'exemptCount' => 0,
+        'adjustmentsTotal' => 0.0,
+        'completedCount' => 0,
+    ];
 
     $seriesMap = [];
     for ($i = $daysBack - 1; $i >= 0; $i--) {
@@ -133,6 +142,17 @@ try {
                 }
                 if ($exitTs >= $cutoffTs) {
                     $periodRevenue += $amt;
+                    $paymentBreakdown['completedCount']++;
+                    $paymentBreakdown['adjustmentsTotal'] = round(
+                        $paymentBreakdown['adjustmentsTotal'] + (float) ($s['manual_adjustment'] ?? 0.0),
+                        2
+                    );
+                    $pm = (string) ($s['payment_method'] ?? 'cash');
+                    if ($pm === 'exempt' || (string) ($s['payment_status'] ?? '') === 'exempt') {
+                        $paymentBreakdown['exemptCount']++;
+                    } elseif (isset($paymentBreakdown[$pm])) {
+                        $paymentBreakdown[$pm] = round($paymentBreakdown[$pm] + $amt, 2);
+                    }
                 }
                 if (isset($seriesMap[$exitDate])) {
                     $seriesMap[$exitDate]['revenue'] = round($seriesMap[$exitDate]['revenue'] + $amt, 2);
@@ -175,6 +195,7 @@ try {
         ],
         'zoneOccupancy' => array_values($zoneMap),
         'topBays' => $topBays,
+        'paymentBreakdown' => $paymentBreakdown,
     ]);
 } catch (PDOException $e) {
     jsonError('Failed to compute campus analytics.', 500, 'INTERNAL_ERROR');

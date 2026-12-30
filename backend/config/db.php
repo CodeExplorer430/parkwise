@@ -125,6 +125,36 @@ function getDbConnection(): PDO
     $username = resolveDbSetting(['DB_USER', 'DB_USERNAME'], $localConfig, 'username', $isDdev ? 'db' : 'root');
     $password = resolveDbSetting(['DB_PASS', 'DB_PASSWORD'], $localConfig, 'password', $isDdev ? 'db' : '');
 
+    // Optional TLS for managed cloud MySQL / TiDB Cloud Serverless (zero effect locally)
+    $sslMode = strtolower(resolveDbSetting(['DB_SSL', 'DB_SSL_MODE'], $localConfig, 'ssl', ''));
+    $sslCa = resolveDbSetting(['DB_SSL_CA'], $localConfig, 'ssl_ca', '');
+    $enableSsl = in_array($sslMode, ['1', 'true', 'yes', 'required', 'verify_identity', 'verify_ca'], true)
+        || $sslCa !== '';
+    if ($enableSsl) {
+        $sslCaAttr = defined('Pdo\\Mysql::ATTR_SSL_CA')
+            ? constant('Pdo\\Mysql::ATTR_SSL_CA')
+            : PDO::MYSQL_ATTR_SSL_CA;
+        $sslVerifyAttr = defined('Pdo\\Mysql::ATTR_SSL_VERIFY_SERVER_CERT')
+            ? constant('Pdo\\Mysql::ATTR_SSL_VERIFY_SERVER_CERT')
+            : (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT') ? PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT : null);
+
+        $caCandidates = array_filter([
+            $sslCa,
+            '/etc/ssl/certs/ca-certificates.crt',
+            '/etc/pki/tls/certs/ca-bundle.crt',
+            '/etc/ssl/cert.pem',
+        ]);
+        foreach ($caCandidates as $candidate) {
+            if (is_file($candidate)) {
+                $options[$sslCaAttr] = $candidate;
+                break;
+            }
+        }
+        if ($sslVerifyAttr !== null) {
+            $options[$sslVerifyAttr] = true;
+        }
+    }
+
     $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $dbname);
     $pdo = new PDO($dsn, $username, $password, $options);
 

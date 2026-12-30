@@ -1,0 +1,31 @@
+# Render Free-Tier Blueprint for ParkWise (BCP) PHP 8.3 Apache API
+# Import in Render Dashboard: New + -> Blueprint -> CodeExplorer430/parkwise
+services:
+  - type: web
+    name: parkwise-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./docker/backend.Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health.php
+    autoDeploy: true
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_NAME
+        value: parkwise_bcp
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: DB_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: PARKWISE_COOKIE_SECURE
+        value: "true"
+      - key: PARKWISE_CORS_ORIGIN
+        value: https://parkwise-bcp.vercel.app

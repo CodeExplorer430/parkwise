@@ -1,0 +1,37 @@
+name: Render API Keepalive (Manual / Optional Cron)
+
+# NOTE: Schedule is intentionally commented out by default so your Render Free-Tier
+# 750 instance-hours/month workspace pool is conserved.
+# To enable automatic keepalive later, uncomment ONE of the cron blocks below and set
+# repository variable RENDER_HEALTH_URL (e.g. https://parkwise-api.onrender.com/api/health.php).
+on:
+  workflow_dispatch:
+    inputs:
+      health_url:
+        description: "Override health endpoint URL (defaults to vars.RENDER_HEALTH_URL)"
+        required: false
+        type: string
+  # Option A — BCP Campus Hours Only (Mon-Sat, 05:45-21:30 PHT = ~400h/mo, safe alongside other free services):
+  # schedule:
+  #   - cron: "*/12 22-23 * * 0-5"
+  #   - cron: "*/12 0-13 * * 1-6"
+  # Option B — 24/7 Keepalive (~720h/mo; use only if parkwise-api is your sole active free service):
+  # schedule:
+  #   - cron: "*/12 * * * *"
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ping Render PHP API health endpoint
+        env:
+          RENDER_HEALTH_URL: ${{ inputs.health_url || vars.RENDER_HEALTH_URL }}
+        run: |
+          if [ -z "$RENDER_HEALTH_URL" ]; then
+            echo "RENDER_HEALTH_URL is not configured; skipping keepalive cleanly."
+            exit 0
+          fi
+          bash scripts/render-keepalive.sh "$RENDER_HEALTH_URL"
