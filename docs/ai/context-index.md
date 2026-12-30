@@ -11,8 +11,12 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 | Planning & Gate Contract | [PLANS.md](../../PLANS.md) | Spec lifecycle & gates |
 | Product Identity & Users | [PRODUCT.md](../../PRODUCT.md) | Impeccable product brief |
 | Design System & Craft Floor | [DESIGN.md](../../DESIGN.md) | Visual tokens, typography & WCAG 2.2 AA rules |
-| Codebase & Feature Audit | [codebase-audit-2026-12-30.md](../audit/codebase-audit-2026-12-30.md) | Requirements gap, debt & Impeccable audit |
-| Human Documentation | [README.md](../../README.md) | Setup, demo media & usage guide |
+| Codebase & Feature Audit v1 | [codebase-audit-2026-12-30.md](../audit/codebase-audit-2026-12-30.md) | Initial requirements gap & Impeccable audit |
+| Security, RBAC & Debt Audit v2 | [codebase-audit-v2-2026-12-30.md](../audit/codebase-audit-v2-2026-12-30.md) | Post-Spec-007 RBAC/privacy, rate-limit & performance audit |
+| Architecture Diagrams Pack | [diagrams.md](../architecture/diagrams.md) | 7 Mermaid architecture, ERD, sequence, fee & state diagrams |
+| Role-Based User Manual | [USER-MANUAL.md](../user-manual/USER-MANUAL.md) | Driver, Gate Attendant & Admin operations guide (+ PDF) |
+| OpenAPI 3.1 Specification | [openapi.yaml](../api/openapi.yaml) | Machine-readable contract for all 16 PHP REST endpoints |
+| Human Documentation | [README.md](../../README.md) | Setup, CI badge, live links & visual tour |
 
 ## Active Specifications
 
@@ -23,7 +27,9 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 | `003` | [specs/003-audit-full-features-impeccable-ui/](../../specs/003-audit-full-features-impeccable-ui/spec.md) | Verified (11/11 `.docx` features + Impeccable UI + WCAG 2.2 AA) |
 | `004` | [specs/004-sidebar-app-shell-tablet-barcode-qr/](../../specs/004-sidebar-app-shell-tablet-barcode-qr/spec.md) | Verified (Sidebar App Shell + Tablet + QR/Barcode + Live Free Cloud) |
 | `005` | [specs/005-thermal-pos-security-hardware-polish/](../../specs/005-thermal-pos-security-hardware-polish/spec.md) | Verified (Isolated Thermal POS, Hardware Suite, Security & Live Cloud) |
-| `006` | [specs/006-mobile-qr-avatar-campus-suite/](../../specs/006-mobile-qr-avatar-campus-suite/spec.md) | Active (Mobile QR Zoom, Profile Photos, Watchlist, Kiosk & Audit Trail) |
+| `006` | [specs/006-mobile-qr-avatar-campus-suite/](../../specs/006-mobile-qr-avatar-campus-suite/spec.md) | Verified (Mobile QR Zoom, Profile Photos, Watchlist, Kiosk & Audit Trail) |
+| `007` | `007-business-logic-discrepancy-remediation` | Verified (8 Business-Logic Discrepancies Fixed + Live Cloud) |
+| `008` | `008-rbac-onboarding-hardening-docs-pack` | Verified (RBAC Lockdown, Role Onboarding, Hardening, Diagrams, User Manual PDF, OpenAPI & CI) |
 
 ## Architecture Decision Records (ADRs)
 

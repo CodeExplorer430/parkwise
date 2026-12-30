@@ -1,0 +1,285 @@
+openapi: 3.1.0
+info:
+  title: ParkWise BCP Campus Parking REST API
+  version: 1.8.0
+  description: >
+    Zero-dependency vanilla PHP 8.3+ PDO REST API for Bestlink College of the Philippines (BCP)
+    — Millionaire's Village Campus. Uses first-party HttpOnly SameSite=Lax PHP session cookies
+    (PARKWISE_SESSID) persisted in MariaDB/TiDB (php_sessions) with Asia/Manila (PHT) time parity.
+servers:
+  - url: https://parkwise-bcp.vercel.app/api
+    description: Production Vercel Same-Origin Proxy -> Render Free Singapore
+  - url: http://127.0.0.1:8480/api
+    description: Local Docker Compose (Caddy -> Apache PHP 8.3 -> MariaDB 11.4)
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: PARKWISE_SESSID
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error, code]
+      properties:
+        error: { type: string }
+        code: { type: string }
+        details: { type: object }
+    AuthUser:
+      type: object
+      properties:
+        id: { type: integer }
+        fullName: { type: string }
+        username: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [admin, attendant, customer] }
+        phone: { type: string }
+        departmentOrCourse: { type: string }
+        address: { type: string }
+        avatarUrl: { type: [string, "null"], description: "256x256 JPEG/PNG/WebP data URI (<= 150 KB)" }
+paths:
+  /health.php:
+    get:
+      summary: Database and API health probe (Asia/Manila PHT timestamp)
+      responses:
+        "200": { description: Healthy API & DB connection }
+        "503": { description: Database unavailable }
+  /public_occupancy.php:
+    get:
+      summary: Public zero-PII campus bay availability per zone for /kiosk TV display
+      responses:
+        "200": { description: Per-zone open/occupied/reserved counts and PHT timestamp }
+  /types.php:
+    get:
+      summary: Public catalog of allowed BCP vehicle classes and parking bay types
+      responses:
+        "200": { description: Vehicle types and parking types }
+    post:
+      summary: Create vehicleType or parkingType (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "201": { description: Created }
+        "403": { description: Forbidden }
+    put:
+      summary: Update vehicleType or parkingType (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Updated }
+    delete:
+      summary: Delete unused vehicleType or parkingType (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Deleted }
+        "409": { description: Type currently referenced }
+  /auth/login.php:
+    post:
+      summary: Authenticate with email or username and password (rate-limited 5/10m)
+      responses:
+        "200": { description: Login successful + PARKWISE_SESSID cookie }
+        "401": { description: Invalid credentials }
+        "429": { description: Rate limited }
+  /auth/signup.php:
+    post:
+      summary: Self-register a Campus Driver (customer) account (rate-limited 10/10m)
+      responses:
+        "201": { description: Account created }
+        "409": { description: Duplicate email or username }
+        "429": { description: Rate limited }
+  /auth/logout.php:
+    post:
+      summary: Destroy active session and clear cookie
+      responses:
+        "200": { description: Signed out }
+  /auth/me.php:
+    get:
+      summary: Fetch current signed-in user profile (or null)
+      responses:
+        "200": { description: Current user or null }
+    put:
+      summary: Update own profile fields and validated avatarUrl
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Profile updated }
+        "400": { description: Validation or invalid image payload }
+    delete:
+      summary: Permanently delete own customer account (requires current password; blocked if parked or staff)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Account deleted }
+        "403": { description: Staff accounts cannot self-delete }
+        "409": { description: Active parked session blocks deletion }
+  /auth/change_password.php:
+    put:
+      summary: Authenticated self-service password change
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Password updated }
+        "401": { description: Incorrect current password }
+  /auth/forgot_password.php:
+    post:
+      summary: Issue expiring 15-min password reset token (localResetCode redacted in production; rate-limited)
+      responses:
+        "200": { description: Generic reset response }
+        "429": { description: Rate limited }
+  /auth/reset_password.php:
+    post:
+      summary: Consume single-use reset code and set new password (rate-limited 5/10m)
+      responses:
+        "200": { description: Password reset }
+        "400": { description: Invalid or expired code }
+        "429": { description: Rate limited }
+  /slots.php:
+    get:
+      summary: List campus parking bays (RA 10173 scrubbed for customers — own sessions/holds only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Array of 30+ campus bays }
+    post:
+      summary: Add a new campus parking bay (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "201": { description: Bay created }
+    put:
+      summary: Update non-occupied bay status (available/reserved/maintenance, Staff only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Bay status updated }
+        "409": { description: Occupied bay cannot change status directly }
+  /sessions.php:
+    get:
+      summary: List or lookup parking sessions (Staff sees all; Customer sees own vehicle sessions)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Matching parking sessions }
+    post:
+      summary: Gate Time-In with FOR UPDATE locking, watchlist check, reservation auto-claim & idempotency (Staff only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "201": { description: Checked in (Reference BCP-YYYYMMDD-XXXX) }
+        "403": { description: Forbidden or WATCHLIST_BLOCKED }
+        "409": { description: Duplicate active plate or NO_COMPATIBLE_SLOTS }
+    put:
+      summary: Gate Time-Out with PHT fee calculation, Lost Ticket (+₱50), Admin adjustments & OR issuance (Staff only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Completed session + Official Receipt OR-YYYYMMDD-XXXX }
+        "409": { description: Already completed }
+  /reservations.php:
+    get:
+      summary: List active/historical 30-min bay holds (Staff sees all; Customer sees own)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Reservations list }
+    post:
+      summary: Create 10-60 min bay hold (enforces vehicle compatibility, ownership & watchlist)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "201": { description: Bay reserved (RES-YYYYMMDD-XXXX) }
+        "403": { description: VIP bay, watchlist blocked, or another user's plate }
+        "409": { description: Limit reached, already parked, or incompatible zone }
+    delete:
+      summary: Cancel reservation and release bay back to available
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Cancelled and released }
+  /vehicles.php:
+    get:
+      summary: List registered vehicles with ownerAvatarUrl (Staff sees all; Customer sees own)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Vehicles array }
+    post:
+      summary: Register vehicle and backfill unlinked walk-in sessions (Sticker/VIP requires Staff)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "201": { description: Vehicle registered }
+        "403": { description: Customer cannot self-grant sticker/VIP }
+        "409": { description: Duplicate plate }
+    put:
+      summary: Edit vehicle metadata (Staff may update passCategory/sticker)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Vehicle updated }
+    delete:
+      summary: Delete vehicle (Admin or Owner only; blocked if parked or reserved)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Vehicle removed }
+        "403": { description: Attendant cannot delete non-owned vehicle }
+        "409": { description: Active session or reservation blocks delete }
+  /fees.php:
+    get:
+      summary: Fetch current campus fee schedule
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Fee structures array }
+    put:
+      summary: Bulk update vehicle category tariffs, grace windows & sticker discounts (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Fees updated }
+  /customers.php:
+    get:
+      summary: List all campus accounts with vehicle/session spend aggregates (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Customers array }
+    post:
+      summary: Create account (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "201": { description: Created }
+    put:
+      summary: Edit account role/profile or perform Admin Password Reset (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Updated }
+    delete:
+      summary: Delete account (Admin only; blocks self, last admin, and parked vehicles)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Deleted }
+        "409": { description: Self/last-admin/active-session guard }
+  /watchlist.php:
+    get:
+      summary: List or check active plate watchlist entries (Staff only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Watchlist entries or plate match }
+    post:
+      summary: Flag plate on security watchlist (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "201": { description: Flagged }
+    put:
+      summary: Update or clear watchlist flag (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Updated }
+    delete:
+      summary: Delete watchlist entry (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Deleted }
+  /analytics.php:
+    get:
+      summary: Calendar-day PHT Executive Analytics, Zone Occupancy & Shift Cash Reconciliation (Staff only)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: period
+          in: query
+          schema: { type: string, enum: [daily, weekly, monthly], default: weekly }
+      responses:
+        "200": { description: KPIs, paymentBreakdown, revenue series, topBays }
+  /notifications.php:
+    get:
+      summary: Live overstay alerts, zone capacity warnings & recent gate feed (scoped per role)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Alerts and recentActivity }
+  /audit_logs.php:
+    get:
+      summary: Immutable Security & Operations Audit Trail (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Latest audit log entries }
