@@ -14,8 +14,8 @@
 ## 2. Progressive Context Loading
 
 Load only what the task requires in order:
-1. This file (`AGENTS.md`) and `.specify/memory/constitution.md`.
-2. `docs/ai/context-index.md` to locate exact ADRs, active specs, API contracts, and schema.
+1. This file (`AGENTS.md`), `.specify/memory/constitution.md`, `PRODUCT.md`, and `DESIGN.md`.
+2. `docs/ai/context-index.md` to locate exact ADRs, audits, active specs, API contracts, and schema.
 3. Relevant spec package under `specs/<id>-<slug>/` and targeted source/test files.
 
 ## 3. Action-Class Boundaries

@@ -9,14 +9,18 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 | Shared Agent Contract | [AGENTS.md](../../AGENTS.md) | Authoritative execution contract |
 | Constitution & Controls | [.specify/memory/constitution.md](../../.specify/memory/constitution.md) | Governing project profile |
 | Planning & Gate Contract | [PLANS.md](../../PLANS.md) | Spec lifecycle & gates |
-| Human Documentation | [README.md](../../README.md) | Setup & usage guide |
+| Product Identity & Users | [PRODUCT.md](../../PRODUCT.md) | Impeccable product brief |
+| Design System & Craft Floor | [DESIGN.md](../../DESIGN.md) | Visual tokens, typography & WCAG 2.2 AA rules |
+| Codebase & Feature Audit | [codebase-audit-2026-12-30.md](../audit/codebase-audit-2026-12-30.md) | Requirements gap, debt & Impeccable audit |
+| Human Documentation | [README.md](../../README.md) | Setup, demo media & usage guide |
 
 ## Active Specifications
 
 | ID | Spec Package | State |
 | --- | --- | --- |
 | `001` | [specs/001-parkwise-bcp-consolidation/](../../specs/001-parkwise-bcp-consolidation/spec.md) | Verified (Gate B1) |
-| `002` | [specs/002-docker-ide-runtime-portability/](../../specs/002-docker-ide-runtime-portability/spec.md) | Active Docker, IDE & multi-runtime portability |
+| `002` | [specs/002-docker-ide-runtime-portability/](../../specs/002-docker-ide-runtime-portability/spec.md) | Verified (Docker MariaDB 11.4 + Gate B1) |
+| `003` | [specs/003-audit-full-features-impeccable-ui/](../../specs/003-audit-full-features-impeccable-ui/spec.md) | Verified (11/11 `.docx` features + Impeccable UI + WCAG 2.2 AA) |
 
 ## Architecture Decision Records (ADRs)
 
@@ -27,14 +31,16 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 | `ADR-003` | Session Authentication & Server-Side RBAC | [ADR-003](../adr/ADR-003-session-authentication-and-server-side-rbac.md) |
 | `ADR-004` | BCP Campus Pass Categories & Fee Calculation Model | [ADR-004](../adr/ADR-004-bcp-campus-pass-categories-and-fee-calculation.md) |
 | `ADR-005` | Dockerized MariaDB Testing & Cross-Runtime Portability | [ADR-005](../adr/ADR-005-docker-testing-and-cross-runtime-portability.md) |
+| `ADR-006` | Full 11-Module Campus Feature Set, Realistic Vehicle Taxonomy & Impeccable Design System | [ADR-006](../adr/ADR-006-full-campus-feature-set-and-design-system.md) |
 
 ## Technical Source Map
 
 - **Database Schema:** `database/schema.sql` (MySQL/MariaDB authoritative) & `backend/tests/test_schema_sqlite.sql` (isolated test mirror)
 - **Backend Core:** `backend/config/{db,bootstrap}.php`, `backend/lib/{fee_calculator,validators}.php`
-- **Backend REST API:** `backend/api/{health,vehicles,slots,sessions,fees,types,analytics}.php` and `backend/api/auth/{login,signup,logout,me}.php`
-- **Frontend Core:** `src/types/parking.ts`, `src/lib/{api,auth,formatters}.ts(x)`
-- **Frontend UI:** `src/pages/{Index,Login,SignUp,Dashboard,AdminDashboard}.tsx`, `src/components/dashboard/*`
+- **Backend REST API:** `backend/api/{health,vehicles,slots,sessions,fees,types,analytics,customers,notifications}.php` and `backend/api/auth/{login,signup,logout,me,forgot_password,reset_password}.php`
+- **Frontend Core:** `src/types/parking.ts`, `src/lib/{api,auth,formatters,accessibility,offlineQueue}.ts(x)`
+- **Frontend UI:** `src/pages/{Index,Login,SignUp,ForgotPassword,Dashboard,AdminDashboard}.tsx`, `src/components/layout/{AccessibilityMenu,Footer,Header,Navbar}.tsx`, `src/components/dashboard/*`
+- **PWA & Assets:** `public/manifest.webmanifest`, `public/sw.js`, `public/images/bcp-mv-campus-hero.jpg`, `public/fonts/*`
 - **Verification Gate:** `scripts/verify.sh`, `scripts/check-file-size.sh`, `scripts/test-docker.sh`, `backend/tests/run.php`, `src/lib/__tests__/formatters.test.ts`
 - **Development Guides:** `docs/development/local-environments.md`, `docs/development/ide-setup.md`
 - **Legacy Archive (Read-Only):** `legacy/README.md` (`01-handover-html-css`, `02-bcp-php-v1`, `03-hybrid-php-v2`) + Git branches `legacy/rodney-v1` & `legacy/supabase-experiment`
