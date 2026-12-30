@@ -8,6 +8,19 @@ export function formatPeso(amount: number): string {
   })}`;
 }
 
+/**
+ * Returns YYYY-MM-DD in Asia/Manila (PHT, UTC+8) so midnight..07:59 PHT reports and
+ * Z-Reading document numbers never carry yesterday's UTC calendar date.
+ */
+export function getManilaDateIso(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
 export function formatDuration(minutes: number): string {
   const safe = Math.max(0, Math.round(minutes));
   if (safe < 60) {

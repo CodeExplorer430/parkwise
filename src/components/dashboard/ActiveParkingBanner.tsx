@@ -11,26 +11,29 @@ import { AlertTriangle, Clock, MapPin, QrCode } from "lucide-react";
 
 export const ActiveParkingBanner = () => {
   const [ticketSession, setTicketSession] = useState<ParkingSession | null>(null);
-  const [tickMinutes, setTickMinutes] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const { data } = useQuery({
+  const { data, dataUpdatedAt } = useQuery({
     queryKey: ["sessions", "my-parked"],
     queryFn: () => sessionsApi.list({ status: "parked" }),
     refetchInterval: 30_000,
   });
 
   useEffect(() => {
-    const id = window.setInterval(() => setTickMinutes((m) => m + 1), 60_000);
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, []);
 
   const active = data?.sessions ?? [];
   if (active.length === 0) return null;
 
+  const extraMinsSinceSync =
+    dataUpdatedAt > 0 ? Math.max(0, Math.floor((nowMs - dataUpdatedAt) / 60_000)) : 0;
+
   return (
     <div className="space-y-3">
       {active.map((session) => {
-        const liveMinutes = session.durationMinutes + tickMinutes;
+        const liveMinutes = session.durationMinutes + extraMinsSinceSync;
         return (
           <Card
             key={session.id}

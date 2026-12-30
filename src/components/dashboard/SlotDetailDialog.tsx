@@ -9,7 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatDuration, formatPeso, getPassCategoryLabel, getZoneLabel } from "@/lib/formatters";
-import type { ParkingSlot, SlotStatus } from "@/types/parking";
+import type { ParkingSlot, PaymentMethod, SlotStatus } from "@/types/parking";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CalendarClock, Loader2 } from "lucide-react";
 
 interface SlotDetailDialogProps {
@@ -18,6 +19,8 @@ interface SlotDetailDialogProps {
   currentUserId?: number;
   busy: boolean;
   reservePlate: string;
+  quickPayMethod: PaymentMethod;
+  onQuickPayMethodChange: (value: PaymentMethod) => void;
   onReservePlateChange: (value: string) => void;
   onReserve: () => void;
   onCancelReservation: () => void;
@@ -31,6 +34,8 @@ export const SlotDetailDialog = ({
   currentUserId,
   busy,
   reservePlate,
+  quickPayMethod,
+  onQuickPayMethodChange,
   onReservePlateChange,
   onReserve,
   onCancelReservation,
@@ -146,10 +151,30 @@ export const SlotDetailDialog = ({
       )}
 
       {isStaff && slot.status === "occupied" && (
-        <Button variant="destructive" className="w-full" disabled={busy} onClick={onQuickTimeOut}>
-          {busy && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" aria-hidden="true" />}
-          {busy ? "Processing Time-Out..." : "Process Time-Out & Release Bay"}
-        </Button>
+        <div className="space-y-2.5 pt-2 border-t border-border">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor={`quick-pay-${slot.id}`} className="text-xs font-medium">
+              Settlement Tender
+            </Label>
+            <Select
+              value={quickPayMethod}
+              onValueChange={(v) => onQuickPayMethodChange(v as PaymentMethod)}
+            >
+              <SelectTrigger id={`quick-pay-${slot.id}`} className="h-9 w-36 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="cash">Cash (₱)</SelectItem>
+                <SelectItem value="gcash">GCash</SelectItem>
+                <SelectItem value="maya">Maya</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button variant="destructive" className="w-full" disabled={busy} onClick={onQuickTimeOut}>
+            {busy && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" aria-hidden="true" />}
+            {busy ? "Processing Time-Out..." : "Process Time-Out & Issue Receipt"}
+          </Button>
+        </div>
       )}
 
       {isStaff && slot.status !== "occupied" && (

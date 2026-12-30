@@ -32,6 +32,13 @@ export const GateSignageModal = ({ open, onOpenChange }: GateSignageModalProps) 
   const portalUrl =
     typeof window !== "undefined" ? `${window.location.origin}/login` : "https://parkwise-bcp.vercel.app/login";
   const fees = data?.fees ?? [];
+  const discounts = fees.map((f) => f.stickerDiscountPct);
+  const stickerDiscountLabel =
+    discounts.length === 0
+      ? "50%–100% Off"
+      : Math.min(...discounts) === Math.max(...discounts)
+        ? `${Math.min(...discounts)}% Off`
+        : `${Math.min(...discounts)}%–${Math.max(...discounts)}% Off`;
 
   const signageDoc: SlipDocument = {
     title: "Campus Main Gate Parking Rates & Portal",
@@ -46,7 +53,7 @@ export const GateSignageModal = ({ open, onOpenChange }: GateSignageModalProps) 
     })),
     highlight: {
       label: "BCP Sticker Discount / Lost Stub Fee",
-      value: "50%–100% Off / ₱50.00 Lost Stub",
+      value: `${stickerDiscountLabel} / ₱50.00 Lost Stub`,
     },
     qrPayload: portalUrl,
     footerLines: [

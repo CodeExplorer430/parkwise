@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { auditLogsApi } from "@/lib/api";
+import { getManilaDateIso } from "@/lib/formatters";
 import { Download, ShieldCheck } from "lucide-react";
 
 export const AuditLogPanel = () => {
@@ -25,7 +26,7 @@ export const AuditLogPanel = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `parkwise-bcp-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `parkwise-bcp-audit-log-${getManilaDateIso()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };

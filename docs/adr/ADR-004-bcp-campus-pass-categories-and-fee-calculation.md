@@ -1,6 +1,6 @@
 # ADR-004: BCP Campus Pass Categories, Wheel Classes & Fee Calculation Model
 
-- **Status:** Accepted
+- **Status:** Accepted *(Vehicle taxonomy superseded by ADR-006; VIP penalty/surcharge rule refined in Spec 007)*
 - **Date:** 2026-12-30
 - **Owner:** Project Author / Maintainer
 

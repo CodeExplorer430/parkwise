@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { PrinterSimulatorModal } from "@/components/dashboard/PrinterSimulatorModal";
 import type { PaperFormat, SlipDocument } from "@/lib/escpos";
 import { printSlipIsolated } from "@/lib/printSlip";
-import { formatPeso } from "@/lib/formatters";
+import { formatPeso, getManilaDateIso } from "@/lib/formatters";
 import { useAuth } from "@/lib/auth";
 import type { AnalyticsPayload, ReportPeriod } from "@/types/parking";
 import { Eye, Loader2, Printer } from "lucide-react";
@@ -33,7 +33,7 @@ export const ZReadingModal = ({ open, onClose, period, analytics }: ZReadingModa
 
   const pb = analytics.paymentBreakdown;
   const nowStr = new Date().toLocaleString("en-PH", { timeZone: "Asia/Manila" });
-  const zDocNum = `ZR-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${period.slice(0, 1).toUpperCase()}`;
+  const zDocNum = `ZR-${getManilaDateIso().replace(/-/g, "")}-${period.slice(0, 1).toUpperCase()}`;
 
   const slipDoc: SlipDocument = {
     title: `Shift Closing Z-Reading (${period.toUpperCase()})`,

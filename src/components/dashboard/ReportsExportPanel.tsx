@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ZReadingModal } from "@/components/dashboard/ZReadingModal";
 import { GateSignageModal } from "@/components/dashboard/GateSignageModal";
-import { formatPeso, getZoneLabel } from "@/lib/formatters";
+import { formatPeso, getManilaDateIso, getZoneLabel } from "@/lib/formatters";
 import type { AnalyticsPayload, ReportPeriod } from "@/types/parking";
 import { Banknote, Download, FileText, Printer, ReceiptText, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 
@@ -54,7 +54,7 @@ export const ReportsExportPanel = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `parkwise-bcp-${period}-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `parkwise-bcp-${period}-report-${getManilaDateIso()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };

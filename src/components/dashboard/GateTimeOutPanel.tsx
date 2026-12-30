@@ -290,12 +290,32 @@ export const GateTimeOutPanel = ({
                 </p>
               </div>
               <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-                <div className="text-left sm:text-right mr-1">
-                  <div className="text-[11px] text-muted-foreground">Due</div>
-                  <div className="text-base font-data font-bold text-foreground">
-                    {formatPeso(session.amountDue)}
-                  </div>
-                </div>
+                {(() => {
+                  const rawAdj =
+                    isAdmin && manualAdjustment.trim() !== "" && Number.isFinite(Number(manualAdjustment))
+                      ? Number(manualAdjustment)
+                      : 0;
+                  const lostDelta = lostTicket ? 50 : 0;
+                  const previewTotal = Math.max(0, session.amountDue + lostDelta + rawAdj);
+                  const hasDelta = lostDelta !== 0 || rawAdj !== 0;
+                  return (
+                    <div className="text-left sm:text-right mr-1">
+                      <div className="text-[11px] text-muted-foreground">
+                        {hasDelta ? "Est. Total" : "Due"}
+                      </div>
+                      <div className="text-base font-data font-bold text-foreground">
+                        {formatPeso(previewTotal)}
+                      </div>
+                      {hasDelta && (
+                        <div className="text-[10px] font-medium text-amber-700">
+                          {lostTicket ? "+₱50 lost stub" : ""}
+                          {lostTicket && rawAdj !== 0 ? " • " : ""}
+                          {rawAdj !== 0 ? `${rawAdj > 0 ? "+" : ""}${formatPeso(rawAdj)}` : ""}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                 <Button
                   type="button"
                   size="icon"

@@ -9,9 +9,10 @@ import { useAuth } from "@/lib/auth";
 import { ApiError, reservationsApi, sessionsApi, slotsApi, typesApi } from "@/lib/api";
 import { formatDuration, getZoneLabel } from "@/lib/formatters";
 import { playAlert, playCheckIn, playCheckout } from "@/lib/sound";
-import type { ParkingSlot, SlotStatus, SlotZone } from "@/types/parking";
+import type { ParkingSession, ParkingSlot, PaymentMethod, SlotStatus, SlotZone } from "@/types/parking";
 import { AlertTriangle, CheckCircle2, Clock, Lock, Wrench } from "lucide-react";
 import { AddBayDialog } from "./AddBayDialog";
+import { ReceiptModal } from "./ReceiptModal";
 import { SlotDetailDialog } from "./SlotDetailDialog";
 
 const ZONE_FILTERS: Array<{ value: "all" | SlotZone; label: string }> = [
@@ -50,6 +51,8 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
   const [zoneFilter, setZoneFilter] = useState<"all" | SlotZone>("all");
   const [busySlotId, setBusySlotId] = useState<number | null>(null);
   const [reservePlate, setReservePlate] = useState("");
+  const [quickPayMethod, setQuickPayMethod] = useState<PaymentMethod>("cash");
+  const [receiptSession, setReceiptSession] = useState<ParkingSession | null>(null);
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -96,12 +99,13 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
   const handleQuickTimeOut = async (slot: ParkingSlot) => {
     setBusySlotId(slot.id);
     try {
-      const res = await sessionsApi.timeOut({ slotId: slot.id });
+      const res = await sessionsApi.timeOut({ slotId: slot.id, paymentMethod: quickPayMethod });
       await invalidateAll();
+      setReceiptSession(res.session);
       playCheckout();
       toast({
         title: "Bay released",
-        description: `${res.session.plateNumber} timed out. Receipt ${res.session.receiptNumber}.`,
+        description: `${res.session.plateNumber} timed out (${res.session.paymentMethod.toUpperCase()}). Receipt ${res.session.receiptNumber}.`,
       });
     } catch (error) {
       playAlert();
@@ -281,6 +285,8 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
                 currentUserId={user?.id}
                 busy={busySlotId === slot.id}
                 reservePlate={reservePlate}
+                quickPayMethod={quickPayMethod}
+                onQuickPayMethodChange={setQuickPayMethod}
                 onReservePlateChange={setReservePlate}
                 onReserve={() => void handleReserveBay(slot)}
                 onCancelReservation={() => void handleCancelReservation(slot)}
@@ -291,6 +297,8 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
           );
         })}
       </div>
+
+      <ReceiptModal session={receiptSession} onClose={() => setReceiptSession(null)} />
     </div>
   );
 };

@@ -4,6 +4,7 @@ import {
   formatDuration,
   formatPeso,
   getCompatibleZones,
+  getManilaDateIso,
   getPassCategoryLabel,
   getWheelImage,
   getZoneLabel,
@@ -48,4 +49,10 @@ test("getCompatibleZones routes VIP and campus vehicle classes accurately", () =
   assert.deepEqual(getCompatibleZones("bicycle_ebike", "sticker"), ["bicycle_ebike"]);
   assert.deepEqual(getCompatibleZones("motorcycle", "guest"), ["motorcycle"]);
   assert.deepEqual(getCompatibleZones("van_service", "guest"), ["van_service", "car_suv"]);
+});
+
+test("getManilaDateIso returns Asia/Manila calendar date across UTC midnight boundary", () => {
+  // 2026-12-30 16:30:00Z == 2026-12-31 00:30:00 Asia/Manila (PHT)
+  assert.equal(getManilaDateIso(new Date("2026-12-30T16:30:00Z")), "2026-12-31");
+  assert.equal(getManilaDateIso(new Date("2026-12-30T15:59:00Z")), "2026-12-30");
 });
