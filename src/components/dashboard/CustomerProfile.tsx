@@ -289,7 +289,7 @@ export const CustomerProfile = () => {
             />
           </div>
 
-          {user.role !== "admin" && (
+          {user.role === "customer" && (
             <div className="pt-4 mt-4 border-t border-border flex items-center justify-between gap-4">
               <div>
                 <div className="text-sm font-semibold text-destructive">Delete Account</div>

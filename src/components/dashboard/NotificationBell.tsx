@@ -3,9 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { notificationsApi } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { AlertTriangle, Bell, Clock, LogIn, LogOut } from "lucide-react";
 
 export const NotificationBell = () => {
+  const { user } = useAuth();
+  const isStaff = user?.role === "admin" || user?.role === "attendant";
   const { data } = useQuery({
     queryKey: ["notifications"],
     queryFn: () => notificationsApi.get(),
@@ -37,7 +40,9 @@ export const NotificationBell = () => {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 sm:w-96 p-0 overflow-hidden">
         <div className="px-4 py-3 border-b border-border bg-muted/40 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Campus Alerts &amp; Activity</h2>
+          <h2 className="text-sm font-semibold">
+            {isStaff ? "Campus Alerts & Activity" : "My Parking Alerts"}
+          </h2>
           <Badge variant={unreadCount > 0 ? "destructive" : "secondary"}>
             {unreadCount} alert{unreadCount === 1 ? "" : "s"}
           </Badge>

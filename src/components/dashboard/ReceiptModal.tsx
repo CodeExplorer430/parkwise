@@ -14,6 +14,7 @@ import { buildReceiptQrPayload } from "@/lib/barcode";
 import type { PaperFormat, SlipDocument } from "@/lib/escpos";
 import { printSlipIsolated } from "@/lib/printSlip";
 import { formatDuration, formatPeso, getPassCategoryLabel, getZoneLabel } from "@/lib/formatters";
+import { useAuth } from "@/lib/auth";
 import type { ParkingSession } from "@/types/parking";
 import { Eye, Loader2, Printer } from "lucide-react";
 
@@ -23,11 +24,15 @@ interface ReceiptModalProps {
 }
 
 export const ReceiptModal = ({ session, onClose }: ReceiptModalProps) => {
-  const [format, setFormat] = useState<PaperFormat>("80mm");
+  const { user } = useAuth();
+  const isStaff = user?.role === "admin" || user?.role === "attendant";
+  const [format, setFormat] = useState<PaperFormat>(isStaff ? "80mm" : "a4");
   const [simDoc, setSimDoc] = useState<SlipDocument | null>(null);
   const [isPrinting, setIsPrinting] = useState(false);
 
   if (!session) return null;
+
+  const effectiveFormat: PaperFormat = isStaff ? format : "a4";
 
   const receiptCode = session.receiptNumber ?? session.referenceNumber;
   const qrPayload = buildReceiptQrPayload(
@@ -63,7 +68,7 @@ export const ReceiptModal = ({ session, onClose }: ReceiptModalProps) => {
   const slipDoc: SlipDocument = {
     title: "Official Campus Parking Receipt",
     subtitle: "Bestlink College of the Philippines — MV Campus",
-    paperFormat: format,
+    paperFormat: effectiveFormat,
     docNumber: receiptCode,
     badgeText: session.paymentStatus.toUpperCase(),
     rows: slipRows,
@@ -171,26 +176,28 @@ export const ReceiptModal = ({ session, onClose }: ReceiptModalProps) => {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex rounded-md border border-border p-0.5 bg-muted/40">
-              {(["58mm", "80mm", "a4"] as PaperFormat[]).map((pf) => (
-                <Button
-                  key={pf}
-                  type="button"
-                  size="sm"
-                  variant={format === pf ? "default" : "ghost"}
-                  className="h-7 px-2 text-xs uppercase"
-                  onClick={() => setFormat(pf)}
-                >
-                  {pf}
-                </Button>
-              ))}
+          {isStaff && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex rounded-md border border-border p-0.5 bg-muted/40">
+                {(["58mm", "80mm", "a4"] as PaperFormat[]).map((pf) => (
+                  <Button
+                    key={pf}
+                    type="button"
+                    size="sm"
+                    variant={format === pf ? "default" : "ghost"}
+                    className="h-7 px-2 text-xs uppercase"
+                    onClick={() => setFormat(pf)}
+                  >
+                    {pf}
+                  </Button>
+                ))}
+              </div>
+              <Button type="button" size="sm" variant="outline" onClick={() => setSimDoc(slipDoc)}>
+                <Eye className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                Simulate Printer
+              </Button>
             </div>
-            <Button type="button" size="sm" variant="outline" onClick={() => setSimDoc(slipDoc)}>
-              <Eye className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
-              Simulate Printer
-            </Button>
-          </div>
+          )}
 
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
@@ -202,13 +209,13 @@ export const ReceiptModal = ({ session, onClose }: ReceiptModalProps) => {
               ) : (
                 <Printer className="h-4 w-4 mr-1.5" aria-hidden="true" />
               )}
-              Print ({format.toUpperCase()})
+              {isStaff ? `Print (${effectiveFormat.toUpperCase()})` : "Print / Save PDF"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <PrinterSimulatorModal document={simDoc} onClose={() => setSimDoc(null)} />
+      {isStaff && <PrinterSimulatorModal document={simDoc} onClose={() => setSimDoc(null)} />}
     </>
   );
 };

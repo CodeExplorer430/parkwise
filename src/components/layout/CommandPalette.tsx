@@ -60,7 +60,13 @@ export const CommandPalette = ({
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput placeholder="Jump to module, scan ticket, or search active plate..." />
+      <CommandInput
+        placeholder={
+          isStaff
+            ? "Jump to module, scan ticket, or search active plate..."
+            : "Jump to Live Bays, Digital Pass, Receipts, or Profile..."
+        }
+      />
       <CommandList>
         <CommandEmpty>No matching module or active parked vehicle.</CommandEmpty>
 

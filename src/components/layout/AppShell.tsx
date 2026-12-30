@@ -27,6 +27,8 @@ import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import { HardwareTestDialog } from "@/components/dashboard/HardwareTestDialog";
 import { UserAvatar } from "@/components/layout/UserAvatar";
 import { PwaInstallBanner } from "@/components/layout/PwaInstallBanner";
+import { HelpDialog } from "@/components/layout/HelpDialog";
+import { OnboardingTour } from "@/components/layout/OnboardingTour";
 import { CommandPalette, type PaletteNavItem } from "@/components/layout/CommandPalette";
 import { useAuth } from "@/lib/auth";
 import { flushOfflineQueue, readOfflineQueue } from "@/lib/offlineQueue";
@@ -34,6 +36,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { LucideIcon } from "lucide-react";
 import {
   Cpu,
+  HelpCircle,
   LayoutDashboard,
   LogOut,
   Monitor,
@@ -90,6 +93,8 @@ export const AppShell = ({
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(getInitialSidebarOpen);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [hardwareOpen, setHardwareOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [replayTour, setReplayTour] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
   const [queuedCount, setQueuedCount] = useState(() => readOfflineQueue().length);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -230,7 +235,7 @@ export const AppShell = ({
             </SidebarGroup>
           ))}
 
-          {user?.role === "admin" && (
+          {isStaff && (
             <>
               <SidebarSeparator />
               <SidebarGroup className="py-1.5">
@@ -239,34 +244,24 @@ export const AppShell = ({
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
                   <SidebarMenu>
+                    {user?.role === "admin" && (
+                      <>
+                        <SidebarMenuItem>
+                          <SidebarMenuButton isActive={location.pathname === "/admin"} tooltip="Admin Console" onClick={() => navigate("/admin")} className="min-h-9">
+                            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>Admin Console</span>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                        <SidebarMenuItem>
+                          <SidebarMenuButton isActive={location.pathname === "/dashboard"} tooltip="Attendant Gate Portal" onClick={() => navigate("/dashboard")} className="min-h-9">
+                            <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>Gate Portal</span>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      </>
+                    )}
                     <SidebarMenuItem>
-                      <SidebarMenuButton
-                        isActive={location.pathname === "/admin"}
-                        tooltip="Admin Console"
-                        onClick={() => navigate("/admin")}
-                        className="min-h-9"
-                      >
-                        <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>Admin Console</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                    <SidebarMenuItem>
-                      <SidebarMenuButton
-                        isActive={location.pathname === "/dashboard"}
-                        tooltip="Attendant Gate Portal"
-                        onClick={() => navigate("/dashboard")}
-                        className="min-h-9"
-                      >
-                        <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>Gate Portal</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                    <SidebarMenuItem>
-                      <SidebarMenuButton
-                        tooltip="Live Guardhouse Kiosk TV Display"
-                        onClick={() => window.open("/kiosk", "_blank", "noopener,noreferrer")}
-                        className="min-h-9"
-                      >
+                      <SidebarMenuButton tooltip="Live Guardhouse Kiosk TV Display" onClick={() => window.open("/kiosk", "_blank", "noopener,noreferrer")} className="min-h-9">
                         <Monitor className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>Kiosk Display</span>
                       </SidebarMenuButton>
@@ -325,9 +320,14 @@ export const AppShell = ({
               </Button>
             )}
 
-            <Button type="button" variant="outline" size="sm" aria-label="Hardware diagnostics and printer simulator" onClick={() => setHardwareOpen(true)} className="h-9 gap-1.5 px-2.5">
-              <Cpu className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden xl:inline text-xs">Hardware</span>
+            {isStaff && (
+              <Button type="button" variant="outline" size="sm" aria-label="Hardware diagnostics and printer simulator" onClick={() => setHardwareOpen(true)} className="h-9 gap-1.5 px-2.5">
+                <Cpu className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden xl:inline text-xs">Hardware</span>
+              </Button>
+            )}
+            <Button type="button" variant="outline" size="icon" aria-label="Help and role walkthrough" onClick={() => setHelpOpen(true)} className="h-9 w-9">
+              <HelpCircle className="h-4 w-4" aria-hidden="true" />
             </Button>
 
             {!isOnline && (
@@ -354,7 +354,7 @@ export const AppShell = ({
               </Button>
             )}
 
-            {isStaff && <NotificationBell />}
+            <NotificationBell />
             <AccessibilityMenu />
           </div>
         </header>
@@ -380,11 +380,13 @@ export const AppShell = ({
         onOpenScanner={onOpenScanner}
       />
 
-      <HardwareTestDialog
-        open={hardwareOpen}
-        onOpenChange={setHardwareOpen}
-        onOpenScanner={isStaff ? onOpenScanner : undefined}
-      />
+      {isStaff && <HardwareTestDialog open={hardwareOpen} onOpenChange={setHardwareOpen} onOpenScanner={onOpenScanner} />}
+      {user && (
+        <>
+          <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} role={user.role} onReplayTour={() => setReplayTour(true)} />
+          <OnboardingTour userId={user.id} role={user.role} fullName={user.fullName} forceOpen={replayTour} onForceOpenChange={setReplayTour} onNavigateView={onSelectView} />
+        </>
+      )}
     </SidebarProvider>
   );
 };

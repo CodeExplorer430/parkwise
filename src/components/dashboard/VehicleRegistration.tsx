@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/auth";
 import { ApiError, sessionsApi, typesApi, vehiclesApi } from "@/lib/api";
 import { formatDuration, formatPeso, getPassCategoryLabel } from "@/lib/formatters";
 import { DigitalPassModal } from "@/components/dashboard/DigitalPassModal";
@@ -30,6 +31,7 @@ import type { PassCategory, Vehicle } from "@/types/parking";
 import { History, Pencil, QrCode, Trash2 } from "lucide-react";
 
 export const VehicleRegistration = ({ isStaff = false }: { isStaff?: boolean }) => {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -210,15 +212,17 @@ export const VehicleRegistration = ({ isStaff = false }: { isStaff?: boolean }) 
                 >
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={`Delete vehicle ${vehicle.plateNumber}`}
-                  onClick={() => setDeleteTarget(vehicle)}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
-                </Button>
+                {(user?.role === "admin" || vehicle.userId === user?.id) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Delete vehicle ${vehicle.plateNumber}`}
+                    onClick={() => setDeleteTarget(vehicle)}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
+                  </Button>
+                )}
               </div>
             </div>
           ))

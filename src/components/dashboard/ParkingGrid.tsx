@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
-import { ApiError, reservationsApi, sessionsApi, slotsApi, typesApi } from "@/lib/api";
+import { ApiError, reservationsApi, sessionsApi, slotsApi, typesApi, vehiclesApi } from "@/lib/api";
 import { formatDuration, getZoneLabel } from "@/lib/formatters";
 import { playAlert, playCheckIn, playCheckout } from "@/lib/sound";
 import type { ParkingSession, ParkingSlot, PaymentMethod, SlotStatus, SlotZone } from "@/types/parking";
@@ -68,6 +68,12 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
     queryKey: ["types"],
     queryFn: () => typesApi.list(),
     enabled: isAdmin,
+  });
+
+  const { data: myVehiclesData } = useQuery({
+    queryKey: ["vehicles"],
+    queryFn: () => vehiclesApi.list(),
+    enabled: !isStaff,
   });
 
   const invalidateAll = async () => {
@@ -285,6 +291,7 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
                 currentUserId={user?.id}
                 busy={busySlotId === slot.id}
                 reservePlate={reservePlate}
+                myVehicles={myVehiclesData?.vehicles ?? []}
                 quickPayMethod={quickPayMethod}
                 onQuickPayMethodChange={setQuickPayMethod}
                 onReservePlateChange={setReservePlate}

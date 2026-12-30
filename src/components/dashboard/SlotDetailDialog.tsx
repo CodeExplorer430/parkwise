@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatDuration, formatPeso, getPassCategoryLabel, getZoneLabel } from "@/lib/formatters";
-import type { ParkingSlot, PaymentMethod, SlotStatus } from "@/types/parking";
+import type { ParkingSlot, PaymentMethod, SlotStatus, Vehicle } from "@/types/parking";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CalendarClock, Loader2 } from "lucide-react";
 
@@ -19,6 +19,7 @@ interface SlotDetailDialogProps {
   currentUserId?: number;
   busy: boolean;
   reservePlate: string;
+  myVehicles?: Vehicle[];
   quickPayMethod: PaymentMethod;
   onQuickPayMethodChange: (value: PaymentMethod) => void;
   onReservePlateChange: (value: string) => void;
@@ -34,6 +35,7 @@ export const SlotDetailDialog = ({
   currentUserId,
   busy,
   reservePlate,
+  myVehicles = [],
   quickPayMethod,
   onQuickPayMethodChange,
   onReservePlateChange,
@@ -125,13 +127,33 @@ export const SlotDetailDialog = ({
           <p className="text-muted-foreground">
             {slot.status === "available"
               ? "This bay is open. Reserve it for 30 minutes before arriving at Main Gate."
-              : `This bay is currently marked as ${slot.status}.`}
+              : slot.status === "occupied"
+                ? "This bay is currently occupied by another campus vehicle (details hidden under RA 10173 privacy)."
+                : slot.status === "reserved"
+                  ? "This bay is currently held under an active reservation."
+                  : `This bay is currently marked as ${slot.status}.`}
           </p>
           {slot.status === "available" && (slot.zone !== "vip" || isStaff) && (
             <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
               <Label htmlFor={`res-plate-${slot.id}`} className="text-xs font-semibold">
                 Pre-Reserve Bay {slot.slotCode} (30-min hold)
               </Label>
+              {!isStaff && myVehicles.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {myVehicles.map((v) => (
+                    <Button
+                      key={v.id}
+                      type="button"
+                      size="sm"
+                      variant={reservePlate.toUpperCase() === v.plateNumber.toUpperCase() ? "default" : "outline"}
+                      className="h-7 px-2 font-data text-[11px]"
+                      onClick={() => onReservePlateChange(v.plateNumber)}
+                    >
+                      {v.plateNumber}
+                    </Button>
+                  ))}
+                </div>
+              )}
               <div className="flex gap-2">
                 <Input
                   id={`res-plate-${slot.id}`}

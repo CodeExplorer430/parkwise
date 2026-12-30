@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ReceiptModal } from "@/components/dashboard/ReceiptModal";
 import { TicketModal } from "@/components/dashboard/TicketModal";
 import { sessionsApi } from "@/lib/api";
-import { formatDuration, formatPeso, getPassCategoryLabel } from "@/lib/formatters";
+import { formatDuration, formatPeso, getManilaDateIso, getPassCategoryLabel } from "@/lib/formatters";
 import type { ParkingSession } from "@/types/parking";
 import { ChevronLeft, ChevronRight, Download, Printer, QrCode } from "lucide-react";
 
@@ -73,7 +73,7 @@ export const CustomerHistory = ({ isStaff = false }: { isStaff?: boolean }) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `parkwise-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `parkwise-ledger-${getManilaDateIso()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -84,8 +84,9 @@ export const CustomerHistory = ({ isStaff = false }: { isStaff?: boolean }) => {
         <div>
           <CardTitle>{isStaff ? "Transaction Ledger & Session Log" : "My Parking History"}</CardTitle>
           <CardDescription>
-            Filter by plate, reference #, OR #, or date — reprint isolated thermal stubs &amp;
-            official receipts
+            {isStaff
+              ? "Filter by plate, reference #, OR #, or date — reprint isolated thermal stubs & official receipts"
+              : "Filter your campus trips by plate, reference #, or date — download official receipts & active exit QR stubs"}
           </CardDescription>
         </div>
         <div className="flex flex-wrap items-center gap-2">

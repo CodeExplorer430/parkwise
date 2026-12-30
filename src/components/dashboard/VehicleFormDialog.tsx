@@ -126,18 +126,32 @@ export const VehicleFormDialog = ({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="veh-pass">Pass Category</Label>
-            <Select value={passCategory} onValueChange={(v) => onPassChange(v as PassCategory)}>
-              <SelectTrigger id="veh-pass">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="guest">Guest (No Sticker)</SelectItem>
-                <SelectItem value="sticker">With BCP Sticker</SelectItem>
-                {isStaff && <SelectItem value="vip">VIP Pass</SelectItem>}
-              </SelectContent>
-            </Select>
+            {isStaff ? (
+              <Select value={passCategory} onValueChange={(v) => onPassChange(v as PassCategory)}>
+                <SelectTrigger id="veh-pass">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="guest">Guest (No Sticker)</SelectItem>
+                  <SelectItem value="sticker">With BCP Sticker</SelectItem>
+                  <SelectItem value="vip">VIP Pass</SelectItem>
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                id="veh-pass"
+                disabled
+                value={
+                  passCategory === "sticker"
+                    ? `With BCP Sticker (${stickerNumber || "Verified"})`
+                    : passCategory === "vip"
+                      ? "VIP Pass (Verified)"
+                      : "Guest (Verified at Security Office)"
+                }
+              />
+            )}
           </div>
-          {passCategory === "sticker" && (
+          {isStaff && passCategory === "sticker" && (
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="veh-sticker">BCP Sticker Number</Label>
               <Input
@@ -149,6 +163,11 @@ export const VehicleFormDialog = ({
                 onChange={(e) => onStickerChange(e.target.value)}
               />
             </div>
+          )}
+          {!isStaff && (
+            <p className="text-[11px] text-muted-foreground sm:col-span-2">
+              BCP Sticker &amp; VIP discounts are verified and activated by Campus Security staff.
+            </p>
           )}
         </div>
         <div className="flex justify-end gap-2">

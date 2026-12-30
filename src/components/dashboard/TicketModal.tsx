@@ -14,6 +14,7 @@ import { buildTicketQrPayload } from "@/lib/barcode";
 import type { PaperFormat, SlipDocument } from "@/lib/escpos";
 import { printSlipIsolated } from "@/lib/printSlip";
 import { getPassCategoryLabel, getZoneLabel } from "@/lib/formatters";
+import { useAuth } from "@/lib/auth";
 import type { ParkingSession } from "@/types/parking";
 import { Eye, Loader2, Printer } from "lucide-react";
 
@@ -23,11 +24,15 @@ interface TicketModalProps {
 }
 
 export const TicketModal = ({ session, onClose }: TicketModalProps) => {
-  const [format, setFormat] = useState<PaperFormat>("80mm");
+  const { user } = useAuth();
+  const isStaff = user?.role === "admin" || user?.role === "attendant";
+  const [format, setFormat] = useState<PaperFormat>(isStaff ? "80mm" : "a4");
   const [simDoc, setSimDoc] = useState<SlipDocument | null>(null);
   const [isPrinting, setIsPrinting] = useState(false);
 
   if (!session) return null;
+
+  const effectiveFormat: PaperFormat = isStaff ? format : "a4";
 
   const qrPayload = buildTicketQrPayload(
     session.referenceNumber,
@@ -38,7 +43,7 @@ export const TicketModal = ({ session, onClose }: TicketModalProps) => {
   const slipDoc: SlipDocument = {
     title: "Campus Gate Entry Claim Stub",
     subtitle: "Bestlink College of the Philippines — MV Campus",
-    paperFormat: format,
+    paperFormat: effectiveFormat,
     docNumber: session.referenceNumber,
     badgeText: `BAY ${session.slotCode}`,
     rows: [
@@ -76,7 +81,9 @@ export const TicketModal = ({ session, onClose }: TicketModalProps) => {
               <span>Campus Gate Entry Claim Stub</span>
             </DialogTitle>
             <DialogDescription>
-              Isolated thermal/office printing — zero modal overlay or page bleed.
+              {isStaff
+                ? "Isolated thermal/office printing — zero modal overlay or page bleed."
+                : "Show this QR code at BCP Millionaire's Village exit gate (tap QR to zoom on mobile)."}
             </DialogDescription>
           </DialogHeader>
 
@@ -130,26 +137,28 @@ export const TicketModal = ({ session, onClose }: TicketModalProps) => {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex rounded-md border border-border p-0.5 bg-muted/40">
-              {(["58mm", "80mm", "a4"] as PaperFormat[]).map((pf) => (
-                <Button
-                  key={pf}
-                  type="button"
-                  size="sm"
-                  variant={format === pf ? "default" : "ghost"}
-                  className="h-7 px-2 text-xs uppercase"
-                  onClick={() => setFormat(pf)}
-                >
-                  {pf}
-                </Button>
-              ))}
+          {isStaff && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex rounded-md border border-border p-0.5 bg-muted/40">
+                {(["58mm", "80mm", "a4"] as PaperFormat[]).map((pf) => (
+                  <Button
+                    key={pf}
+                    type="button"
+                    size="sm"
+                    variant={format === pf ? "default" : "ghost"}
+                    className="h-7 px-2 text-xs uppercase"
+                    onClick={() => setFormat(pf)}
+                  >
+                    {pf}
+                  </Button>
+                ))}
+              </div>
+              <Button type="button" size="sm" variant="outline" onClick={() => setSimDoc(slipDoc)}>
+                <Eye className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                Simulate
+              </Button>
             </div>
-            <Button type="button" size="sm" variant="outline" onClick={() => setSimDoc(slipDoc)}>
-              <Eye className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
-              Simulate
-            </Button>
-          </div>
+          )}
 
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
@@ -161,13 +170,13 @@ export const TicketModal = ({ session, onClose }: TicketModalProps) => {
               ) : (
                 <Printer className="h-4 w-4 mr-1.5" aria-hidden="true" />
               )}
-              Print Stub ({format.toUpperCase()})
+              {isStaff ? `Print Stub (${effectiveFormat.toUpperCase()})` : "Print / Save PDF"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <PrinterSimulatorModal document={simDoc} onClose={() => setSimDoc(null)} />
+      {isStaff && <PrinterSimulatorModal document={simDoc} onClose={() => setSimDoc(null)} />}
     </>
   );
 };
