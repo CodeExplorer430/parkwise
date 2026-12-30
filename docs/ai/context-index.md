@@ -22,7 +22,8 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 | `002` | [specs/002-docker-ide-runtime-portability/](../../specs/002-docker-ide-runtime-portability/spec.md) | Verified (Docker MariaDB 11.4 + Gate B1) |
 | `003` | [specs/003-audit-full-features-impeccable-ui/](../../specs/003-audit-full-features-impeccable-ui/spec.md) | Verified (11/11 `.docx` features + Impeccable UI + WCAG 2.2 AA) |
 | `004` | [specs/004-sidebar-app-shell-tablet-barcode-qr/](../../specs/004-sidebar-app-shell-tablet-barcode-qr/spec.md) | Verified (Sidebar App Shell + Tablet + QR/Barcode + Live Free Cloud) |
-| `005` | [specs/005-thermal-pos-security-hardware-polish/](../../specs/005-thermal-pos-security-hardware-polish/spec.md) | Active Thermal Print Engine, Hardware Suite, Security & Strict TS |
+| `005` | [specs/005-thermal-pos-security-hardware-polish/](../../specs/005-thermal-pos-security-hardware-polish/spec.md) | Verified (Isolated Thermal POS, Hardware Suite, Security & Live Cloud) |
+| `006` | [specs/006-mobile-qr-avatar-campus-suite/](../../specs/006-mobile-qr-avatar-campus-suite/spec.md) | Active (Mobile QR Zoom, Profile Photos, Watchlist, Kiosk & Audit Trail) |
 
 ## Architecture Decision Records (ADRs)
 
@@ -36,6 +37,7 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 | `ADR-006` | Full 11-Module Campus Feature Set, Realistic Vehicle Taxonomy & Impeccable Design System | [ADR-006](../adr/ADR-006-full-campus-feature-set-and-design-system.md) |
 | `ADR-007` | Sidebar App Shell, Barcode/QR Gate Ticketing & $0 Free-Tier Cloud Architecture | [ADR-007](../adr/ADR-007-sidebar-app-shell-barcode-qr-and-free-cloud.md) |
 | `ADR-008` | Isolated Thermal POS Print Engine, Asia/Manila Timezone & Production Security Hardening | [ADR-008](../adr/ADR-008-isolated-thermal-printing-manila-tz-and-security-hardening.md) |
+| `ADR-009` | DB-Persisted Avatars, Full-Screen Mobile QR Zoom & Campus Security Suite | [ADR-009](../adr/ADR-009-db-avatar-storage-mobile-qr-zoom-and-campus-security-suite.md) |
 
 ## Technical Source Map
 
