@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
 import { useToast } from "@/hooks/use-toast";
 import { ApiError, authApi } from "@/lib/api";
 
@@ -64,10 +65,10 @@ const SignUp = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-background">
       <Header />
-      <main className="pt-28 pb-12 px-4 flex justify-center">
-        <Card className="w-full max-w-md border-slate-200 shadow-sm">
+      <main id="main-content" className="flex-1 py-12 px-4 flex items-center justify-center">
+        <Card className="w-full max-w-md border border-border bg-card">
           <CardHeader className="text-center">
             <img
               src="/bcp-logo.png"
@@ -84,7 +85,7 @@ const SignUp = () => {
               {errorMessage && (
                 <div
                   role="alert"
-                  className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+                  className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
                 >
                   {errorMessage}
                 </div>
@@ -97,7 +98,7 @@ const SignUp = () => {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Juan Dela Cruz"
+                  placeholder="Paolo Santos"
                 />
               </div>
               <div className="space-y-1.5">
@@ -129,7 +130,7 @@ const SignUp = () => {
                     type="text"
                     value={departmentOrCourse}
                     onChange={(e) => setDepartmentOrCourse(e.target.value)}
-                    placeholder="e.g. BSIT 2A"
+                    placeholder="e.g. BSIT 2B"
                   />
                 </div>
               </div>
@@ -157,20 +158,20 @@ const SignUp = () => {
               </div>
             </CardContent>
             <CardFooter className="flex flex-col space-y-3">
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full bg-blue-800 hover:bg-blue-900"
-              >
+              <Button type="submit" disabled={isSubmitting} className="w-full">
                 {isSubmitting ? "Creating Account..." : "Create Account"}
               </Button>
-              <Button type="button" variant="link" onClick={() => navigate("/login")}>
-                Already have an account? Sign in
-              </Button>
+              <p className="text-xs text-muted-foreground text-center">
+                Already registered?{" "}
+                <Link to="/login" className="font-medium text-primary hover:underline underline-offset-4">
+                  Sign in here
+                </Link>
+              </p>
             </CardFooter>
           </form>
         </Card>
       </main>
+      <Footer />
     </div>
   );
 };

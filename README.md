@@ -1,34 +1,74 @@
 # ParkWise — Campus Parking Management System
 
-**Bestlink College of the Philippines (BCP) — Millionaire's Village Campus**
+**Bestlink College of the Philippines (BCP) — Millionaire's Village Campus**  
+*Lot 762, cor. Topaz St. & Sapphire St., Millionaire's Village, Brgy. San Agustin, Novaliches, Quezon City*
 
-ParkWise is a full-stack campus parking management system built with **React, TypeScript, Vite, Tailwind CSS, shadcn/ui** on the frontend and zero-dependency **vanilla PHP 8+ PDO + MySQL/MariaDB** on the backend — engineered to run effortlessly on both **XAMPP Control Panel** (Windows/Linux) and **Ubuntu 24.04 LTS (LAMP)**.
+ParkWise is a full-stack campus parking management system built with **React 18, TypeScript, Vite 5, Tailwind CSS, and shadcn/ui** on the frontend and zero-dependency **vanilla PHP 8+ PDO + MySQL/MariaDB** on the backend. Designed for daylight gate-booth readability, WCAG 2.2 Level AA accessibility, and zero-cloud local dependability across **Docker Compose**, **XAMPP Control Panel**, **WAMP**, **LAMP**, **Laragon**, **Laravel Herd**, **Laravel Sail**, and **DDEV**.
+
+---
+
+## Interactive Walkthrough Demo
+
+![ParkWise BCP Campus Walkthrough Demo](./docs/media/parkwise-demo.gif)
+
+> Full MP4 video recording: [`docs/media/parkwise-demo.mp4`](./docs/media/parkwise-demo.mp4)
+
+---
+
+## Visual Tour
+
+| Campus Landing & Live Rate Schedule | Gate Operations & Auto-Assign Bay |
+| --- | --- |
+| ![ParkWise Landing Hero](./docs/media/landing-hero.png) | ![ParkWise Gate Operations](./docs/media/gate-operations.png) |
+| **30-Bay Live Campus Map** | **Admin Analytics, Reports & CSV Export** |
+| ![ParkWise Live Campus Bays](./docs/media/live-parking-bays.png) | ![ParkWise Admin Analytics](./docs/media/admin-analytics.png) |
+
+<details>
+<summary>Mobile Responsive View (390×844)</summary>
+
+![ParkWise Mobile Responsive](./docs/media/mobile-responsive.png)
+
+</details>
 
 ---
 
 ## Project Origin & Context
 
-This project originated as a freelance full-stack integration and UI/UX redesign for **Rodney B. Bagay** and his sophomore BSIT groupmates at **Bestlink College of the Philippines (BCP) — Millionaire's Village Campus** from **September to December 2024**, submitted as their final term project for *CCS1201/ADV02: Introduction to Human Computer Interaction*.
+This project originated as a freelance full-stack integration and UI/UX redesign for **Rodney B. Bagay** and his sophomore BSIT groupmates at **Bestlink College of the Philippines (BCP) — Millionaire's Village Campus** (September–December 2024), developed for *CCS1201/ADV02: Introduction to Human Computer Interaction*.
 
-- Their initial handover consisted of static HTML5/CSS3 pages organized into six standalone module folders without backend integration (preserved read-only in [`legacy/01-handover-html-css/`](./legacy/01-handover-html-css/)).
-- Earlier iterations (`bcp-parking-system`, `parking-system-ni-rodney`, and `parkwise-system`) have been consolidated into this single repository, with all historical snapshots preserved under [`legacy/`](./legacy/) and Git lineage preserved on branches `legacy/rodney-v1` (hybrid PHP/React v2) and `legacy/supabase-experiment` (Dec 6–9 Supabase trial).
-- Vanilla PHP + MySQL/MariaDB was intentionally chosen over Supabase so the student team can host, configure, and demonstrate the system locally via **Docker Compose**, **XAMPP Control Panel**, **WAMP**, **LAMP**, **Laragon**, **Laravel Herd**, **Laravel Sail**, or **DDEV** with zero cloud reliability issues.
+- The original handover consisted of static HTML5/CSS3 pages organized into standalone module folders without backend APIs (preserved read-only in [`legacy/01-handover-html-css/`](./legacy/01-handover-html-css/)).
+- Earlier iterations (`bcp-parking-system`, `parking-system-ni-rodney`, and `parkwise-system`) were consolidated into this single repository, preserving historical snapshots under [`legacy/`](./legacy/) and Git branches `legacy/rodney-v1` and `legacy/supabase-experiment`.
+- Full technical requirements traceability against [`docs/Core-Features-and-Requirements-of-Parking-System.docx`](./docs/Core-Features-and-Requirements-of-Parking-System.docx) and architectural audit findings are documented in [`docs/audit/codebase-audit-2026-12-30.md`](./docs/audit/codebase-audit-2026-12-30.md).
 
 ---
 
-## Key Features
+## Complete Feature Matrix (11/11 Core & Optional Modules)
 
-- **BCP Campus Gate Operations (`GateOperations`)**:
-  - **Guest (Without Sticker)**: Auto-generates unique campus Reference Numbers (`BCP-YYYYMMDD-XXXX`) on Time-In and computes duration-based fees (`₱`) on Time-Out.
-  - **With BCP Sticker**: Records campus sticker numbers and applies admin-configurable sticker discounts.
-  - **VIP Pass**: Dedicated VIP bays with fee-exempt Time-In and VIP-name Time-Out lookup.
-- **4 Campus Vehicle Wheel Classes**: `2 Wheels` (Motorcycle/Scooter), `3 Wheels` (Tricycle/E-Trike), `4 Wheels` (Car/SUV/Van), and `6+ Wheels` (Truck/Bus/Delivery).
-- **Live Parking Bay Map (`ParkingGrid`)**: 26 seeded campus bays across `2wheels`, `3_4wheels`, `6plus_wheels`, `vip`, and `pwd` zones with live duration/fee estimates and staff bay status controls (`available`, `reserved`, `maintenance`).
-- **Role-Based Access Control (Server-Side PHP Sessions)**:
-  - `admin`: Analytics dashboard, fee & sticker-discount configuration, bay status management, gate operations, all vehicles & sessions.
-  - `attendant`: Gate Time-In / Time-Out, live bays, vehicle registry, operational metrics.
-  - `customer`: Driver portal for registering own vehicles, viewing live bay availability & rates, viewing own history, and updating profile.
-- **AI-Native Software Engineering v4.0 Harness**: Governed by [`AGENTS.md`](./AGENTS.md), [`.specify/memory/constitution.md`](./.specify/memory/constitution.md), [`docs/adr/`](./docs/adr/), and [`specs/001-parkwise-bcp-consolidation/`](./specs/001-parkwise-bcp-consolidation/).
+1. **User Authentication & Recovery**: Role-based login (`admin`, `attendant`, `customer`), registration, bcrypt password hashing, server-side PHP sessions, and self-service Password Recovery (`/forgot-password`) with single-use expiring tokens.
+2. **Customer / Driver Management**: Admin user directory with search, role filtering, profile editing, account creation, deletion protection against active sessions, and driver self-service account management.
+3. **Allowed Vehicle & Bay Types CRUD**: Full admin Create/Update/Delete management of allowed campus vehicle classifications, drop-off grace periods, overstay thresholds, and bay multipliers with foreign-key deletion protection.
+4. **Grace-Period & Dynamic Rate Calculation**: Server-authoritative Philippine Peso (`₱`) billing supporting free drop-off grace windows, base + hourly rounding, daily caps, bay multipliers, BCP Sticker discounts (`50%` motor vehicles / `100%` free bicycles & e-bikes), and VIP exemptions.
+5. **Payments, Manual Adjustments & Official Receipts**: Cash, GCash, and Maya settlement recording, admin-only audited manual fee adjustments (with mandatory audit reason), unique `OR-YYYYMMDD-XXXX` Official Receipt generation, and print-ready receipt modal (`@media print`).
+6. **Vehicle Registration & Per-Vehicle History**: Full vehicle Create/Edit/Delete with LTO plate normalization and per-vehicle historical session drawer.
+7. **Live Campus Bay Allocation & Auto-Assign**: 30 seeded campus bays (`B-01..04`, `M-01..10`, `T-01..03`, `C-01..08`, `S-01..02`, `VIP-01..02`, `PWD-01`), transactional `FOR UPDATE` nearest-bay Auto-Assign on Time-In, live duration/fee estimates, and admin Add Bay + status controls (`available`, `reserved`, `maintenance`).
+8. **Offline-Capable PWA & Gate Sync Queue**: Web App Manifest (`public/manifest.webmanifest`), static asset Service Worker (`public/sw.js`), and idempotent `clientRequestId` offline check-in queue that auto-flushes when campus Wi-Fi reconnects.
+9. **Reporting, Analytics & CSV Export**: Daily, Weekly, and Monthly revenue & occupancy breakdowns, per-zone utilization charts, and one-click CSV ledger export + printable executive reports.
+10. **Live Overstay & Capacity Notifications**: Real-time `NotificationBell` polling for active vehicles exceeding their category's overstay threshold and zones nearing `>= 80%` capacity.
+11. **Accessibility & Impeccable Institutional UI**: Self-hosted typography (`Red Hat Display`, `IBM Plex Sans`, `JetBrains Mono`), BCP Royal Navy & Gold palette (`DESIGN.md`), persistent Accessibility Preferences (Text Scale `100% / 112% / 124%`, High-Contrast mode, Reduced Motion), keyboard-first navigation, Skip-to-Main link, and `aria-live` announcements.
+
+---
+
+## Allowed Campus Vehicles & Parking Schedule
+
+Tailored to **Bestlink College of the Philippines — Millionaire's Village Campus** residential subdivision access (heavy highway cargo trucks are excluded from campus premises):
+
+| Vehicle Category | Free Grace | Base Rate | Hourly After | Daily Cap | BCP Sticker Discount |
+| --- | --- | --- | --- | --- | --- |
+| **Bicycle / E-Bike** | `60 mins` | `₱5.00` | `+₱5.00/hr` | `₱20.00` | **FREE (100% off)** |
+| **Motorcycle / Scooter (2 Wheels)** | `15 mins` | `₱20.00` | `+₱10.00/hr` | `₱80.00` | **50% off** |
+| **Tricycle / E-Trike (3 Wheels)** | `15 mins` | `₱25.00` | `+₱15.00/hr` | `₱120.00` | **50% off** |
+| **Car / Sedan / SUV (4 Wheels)** | `15 mins` | `₱40.00` | `+₱20.00/hr` | `₱220.00` | **50% off** |
+| **School Service / Utility Van** | `30 mins` | `₱60.00` | `+₱25.00/hr` | `₱300.00` | **50% off** |
 
 ---
 
@@ -39,54 +79,44 @@ This project originated as a freelance full-stack integration and UI/UX redesign
 ```bash
 docker compose up --build
 ```
-- Full campus app: `http://127.0.0.1:8480` (React SPA + Caddy reverse proxy to PHP 8.3 Apache + MariaDB 11.4 seeded from `database/schema.sql`)
-- Direct PHP API health check: `http://127.0.0.1:8481/api/health.php`
-- Override ports via `.env` (`PARKWISE_WEB_PORT`, `PARKWISE_API_PORT`)
-- Run isolated containerized MariaDB 11.4 integration tests: `npm run test:docker`
+
+- **Full Application (Caddy + React SPA + PHP API):** `http://127.0.0.1:8480`
+- **Direct PHP API Health Check:** `http://127.0.0.1:8481/api/health.php`
+- **MariaDB 11.4** initializes automatically from [`database/schema.sql`](./database/schema.sql) with 10 realistic PH campus accounts, 14 LTO-formatted vehicles, 30 bays, and 24 30-day sessions (including 1 active overstay demo).
+- Override ports in `.env` via `PARKWISE_WEB_PORT` and `PARKWISE_API_PORT`.
 
 ### Option B: XAMPP Control Panel (Windows / Linux — BSIT Team Standard)
 
 1. Start **Apache** and **MySQL** in the **XAMPP Control Panel**.
-2. Open **phpMyAdmin** (`http://localhost/phpmyadmin`), create or import [`database/schema.sql`](./database/schema.sql). This creates database `parkwise_bcp` with tables and demo data.
-3. By default, [`backend/config/db.php`](./backend/config/db.php) connects using standard XAMPP credentials (`127.0.0.1`, port `3306`, database `parkwise_bcp`, user `root`, empty password) or your root `.env` / gitignored `backend/config/db.local.php`.
-4. Expose the PHP backend via `htdocs/parkwise` or `npm run dev:api`, then run `npm install && npm run dev` (`http://127.0.0.1:5173`).
+2. Open **phpMyAdmin** (`http://localhost/phpmyadmin`) and import [`database/schema.sql`](./database/schema.sql).
+3. [`backend/config/db.php`](./backend/config/db.php) connects out-of-the-box to standard XAMPP defaults (`127.0.0.1`, port `3306`, database `parkwise_bcp`, user `root`, empty password) or loads your root `.env` / gitignored `backend/config/db.local.php`.
+4. Run `npm install && npm run dev:api` and `npm run dev` (`http://127.0.0.1:5173`).
 
 ### Option C: LAMP, WAMP, Laragon, Laravel Herd, Laravel Sail, or DDEV
 
-See [`docs/development/local-environments.md`](./docs/development/local-environments.md) for dedicated setup guides across all 8 local runtimes, and [`docs/development/ide-setup.md`](./docs/development/ide-setup.md) for **PhpStorm, NetBeans, Eclipse PDT, CodeLite, VS Code, Sublime Text, and Notepad++**.
+- **8 Local Runtime Guides:** [`docs/development/local-environments.md`](./docs/development/local-environments.md)
+- **7 IDE / Editor Guides** (PhpStorm, NetBeans, Eclipse PDT, CodeLite, VS Code, Sublime Text, Notepad++): [`docs/development/ide-setup.md`](./docs/development/ide-setup.md)
 
 ---
 
 ## Synthetic Demo Accounts
 
-All seeded accounts in [`database/schema.sql`](./database/schema.sql) use synthetic academic data (RA 10173 compliant) and bcrypt-hashed passwords:
+All seeded accounts in [`database/schema.sql`](./database/schema.sql) use synthetic Philippine campus identities (RA 10173 compliant) with bcrypt-hashed passwords:
 
-| Role | Email | Username | Password |
-| --- | --- | --- | --- |
-| **Admin** | `admin@bcp.edu.ph` | `admin` | `Admin@123` |
-| **Gate Attendant** | `attendant@bcp.edu.ph` | `attendant` | `Attendant@123` |
-| **Student Driver** | `student.demo@bcp.edu.ph` | `student_demo` | `Student@123` |
+| Role | Name | Email | Username | Password |
+| --- | --- | --- | --- | --- |
+| **Admin** | Engr. Roberto Mendoza | `admin@bcp.edu.ph` | `admin` | `Admin@123` |
+| **Gate Attendant** | Mark Anthony Villanueva | `attendant@bcp.edu.ph` | `attendant` | `Attendant@123` |
+| **Student Driver** | Paolo Santos (BSIT 2B) | `student.demo@bcp.edu.ph` | `student_demo` | `Student@123` |
 
 ---
 
-## Verification & Quality Gate
-
-Run the single reproducible local verification gate (`scripts/verify.sh`):
+## Verification & Quality Gates
 
 ```bash
-npm run verify        # Local quality gate (SQLite isolated backend + frontend tests + build)
-npm run test:docker   # Real containerized MariaDB 11.4 + Apache PHP 8.3 HTTP/RBAC tests
+npm run verify        # Full local Gate B1 (8 checks: secrets, <=500 LOC, php -l, tsc, eslint, unit + SQLite HTTP/RBAC, build)
+npm run test:docker   # Ephemeral containerized MariaDB 11.4 + Apache PHP 8.3 HTTP/RBAC integration suite (37 assertions)
 ```
-
-This executes in order with zero project-controlled warnings:
-1. Secret & credential scan
-2. Handwritten source file size check (`<= 500` physical lines; warning `> 400`)
-3. PHP syntax lint (`php -l`) across all `backend/**/*.php`
-4. TypeScript typecheck (`tsc --noEmit`)
-5. ESLint (`eslint . --max-warnings=0`)
-6. Frontend unit tests (`node --test src/lib/__tests__/*.test.ts`)
-7. Backend PHP unit tests + real HTTP integration & RBAC negative-auth tests (`backend/tests/run.php` against isolated temp SQLite DB)
-8. Vite production build (`npm run build`)
 
 ---
 
@@ -94,14 +124,23 @@ This executes in order with zero project-controlled warnings:
 
 ```text
 parkwise/
-├── AGENTS.md / CLAUDE.md / GEMINI.md   # Shared v4.0 agent contract & thin adapters
+├── AGENTS.md / CLAUDE.md / GEMINI.md   # Shared AI-Driven SE v4.0 contract & thin adapters
+├── PRODUCT.md / DESIGN.md              # Impeccable product brief & visual design system
 ├── .specify/memory/constitution.md     # Project constitution & six-level controls
-├── docs/                               # Context index & Architecture Decision Records (ADR-001..004)
-├── specs/                              # Spec-driven delivery packages (Spec 001)
-├── database/schema.sql                 # Idempotent MySQL/MariaDB schema & seed data
-├── backend/                            # Vanilla PHP 8+ PDO REST API & automated tests
-├── src/                                # React + TypeScript + Tailwind + shadcn/ui frontend
-├── public/                             # Official BCP logo & campus vehicle imagery
-├── scripts/                            # verify.sh, check-file-size.sh, dev.sh
+├── docs/                               # Client .docx spec, audit report, ADRs (001–006), dev guides, demo media
+├── specs/                              # Spec-driven delivery packages (Specs 001–003)
+├── database/schema.sql                 # Idempotent MySQL/MariaDB schema & 30-day PH campus seed data
+├── backend/                            # Zero-dependency vanilla PHP 8+ PDO REST API & automated tests
+├── src/                                # React 18 + TypeScript + Tailwind + shadcn/ui accessible frontend
+├── public/                             # Official BCP seal, BCP MV campus hero photo, self-hosted fonts, PWA SW
+├── docker/ & docker-compose.yml        # MariaDB 11.4 + PHP 8.3 Apache + Node 24/Caddy stack
+├── scripts/                            # verify.sh, test-docker.sh, check-file-size.sh, dev.sh
 └── legacy/                             # Read-only Sept–Dec 2024 historical snapshots
 ```
+
+---
+
+## License & Institutional Credits
+
+© 2024–2026 **ParkWise Campus Parking System**. Built for **Bestlink College of the Philippines (BCP) — Millionaire's Village Campus** (BSIT *CCS1201/ADV02: Introduction to Human Computer Interaction* project for Rodney B. Bagay & team).  
+Official campus aerial building photography courtesy of [Bestlink College of the Philippines (`bcp.edu.ph`)](https://bcp.edu.ph/about).

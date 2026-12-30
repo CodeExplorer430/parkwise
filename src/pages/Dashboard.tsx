@@ -13,33 +13,33 @@ const Dashboard = () => {
   const isStaff = user?.role === "admin" || user?.role === "attendant";
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="bg-white border-b border-slate-200">
+    <div className="bg-background">
+      <div className="bg-card border-b border-border">
         <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            {isStaff ? "Campus Gate & Attendant Portal" : "Campus Driver Portal"}
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            {isStaff ? "Main Gate & Attendant Portal" : "Campus Driver Portal"}
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             Bestlink College of the Philippines — Millionaire&apos;s Village Campus
           </p>
         </div>
       </div>
 
-      <main className="mx-auto max-w-7xl py-6 px-4 sm:px-6 lg:px-8 space-y-6">
+      <main id="main-content" className="mx-auto max-w-7xl py-6 px-4 sm:px-6 lg:px-8 space-y-6">
         {isStaff && <ParkingMetrics />}
 
         <Tabs defaultValue={isStaff ? "gate" : "slots"} className="space-y-6">
-          <TabsList className="flex flex-wrap h-auto gap-1">
-            {isStaff && <TabsTrigger value="gate">Gate Time-In / Time-Out</TabsTrigger>}
-            <TabsTrigger value="slots">Live Parking Bays</TabsTrigger>
+          <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
+            {isStaff && <TabsTrigger value="gate">Gate Desk</TabsTrigger>}
+            <TabsTrigger value="slots">Live Bays</TabsTrigger>
             <TabsTrigger value="vehicles">Vehicles</TabsTrigger>
-            <TabsTrigger value="history">Session History</TabsTrigger>
+            <TabsTrigger value="history">Receipts &amp; Log</TabsTrigger>
             <TabsTrigger value="rates">Rates &amp; Zones</TabsTrigger>
-            <TabsTrigger value="profile">My Profile</TabsTrigger>
+            <TabsTrigger value="profile">Profile</TabsTrigger>
           </TabsList>
 
           {isStaff && (
-            <TabsContent value="gate" className="space-y-6">
+            <TabsContent value="gate">
               <GateOperations />
             </TabsContent>
           )}

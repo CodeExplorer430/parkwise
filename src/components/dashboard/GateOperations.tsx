@@ -11,7 +11,7 @@ export const GateOperations = () => {
 
   const { data: activeData } = useQuery({
     queryKey: ["sessions", "parked"],
-    queryFn: () => sessionsApi.list("parked"),
+    queryFn: () => sessionsApi.list({ status: "parked" }),
   });
 
   const invalidateParkingData = async () => {
@@ -19,11 +19,12 @@ export const GateOperations = () => {
       queryClient.invalidateQueries({ queryKey: ["slots"] }),
       queryClient.invalidateQueries({ queryKey: ["sessions"] }),
       queryClient.invalidateQueries({ queryKey: ["analytics"] }),
+      queryClient.invalidateQueries({ queryKey: ["notifications"] }),
     ]);
   };
 
   return (
-    <Card className="border-slate-200 shadow-sm">
+    <Card className="border border-border bg-card">
       <CardHeader>
         <CardTitle>BCP Main Gate Operations</CardTitle>
         <CardDescription>

@@ -31,18 +31,21 @@ test("getPassCategoryLabel maps BCP campus pass types", () => {
   assert.equal(getPassCategoryLabel("vip"), "VIP Pass");
 });
 
-test("getZoneLabel and getWheelImage map BCP campus zones and assets", () => {
-  assert.equal(getZoneLabel("2wheels"), "2 Wheels");
-  assert.equal(getZoneLabel("3_4wheels"), "3–4 Wheels");
-  assert.equal(getZoneLabel("6plus_wheels"), "6+ Wheels");
+test("getZoneLabel and getWheelImage map realistic BCP Millionaire's Village campus zones", () => {
+  assert.equal(getZoneLabel("bicycle_ebike"), "Bicycle / E-Bike");
+  assert.equal(getZoneLabel("motorcycle"), "Motorcycle (2W)");
+  assert.equal(getZoneLabel("tricycle_etrike"), "Tricycle / E-Trike");
+  assert.equal(getZoneLabel("car_suv"), "Car / SUV (4W)");
+  assert.equal(getZoneLabel("van_service"), "Service Van");
   assert.equal(getZoneLabel("vip"), "VIP Bay");
   assert.equal(getZoneLabel("pwd"), "PWD Accessible");
-  assert.equal(getWheelImage("2wheels"), "/images/2wheel.jpg");
-  assert.equal(getWheelImage("6plus_wheels"), "/images/8wheel.jpg");
+  assert.equal(getWheelImage("motorcycle"), "/images/2wheel.jpg");
+  assert.equal(getWheelImage("car_suv"), "/images/4wheel.jpg");
 });
 
-test("getCompatibleZones routes VIP and wheel classes accurately", () => {
-  assert.deepEqual(getCompatibleZones("4wheels", "vip"), ["vip", "3_4wheels"]);
-  assert.deepEqual(getCompatibleZones("2wheels", "guest"), ["2wheels"]);
-  assert.deepEqual(getCompatibleZones("6plus_wheels", "guest"), ["6plus_wheels"]);
+test("getCompatibleZones routes VIP and campus vehicle classes accurately", () => {
+  assert.deepEqual(getCompatibleZones("car_suv", "vip"), ["vip", "car_suv"]);
+  assert.deepEqual(getCompatibleZones("bicycle_ebike", "sticker"), ["bicycle_ebike"]);
+  assert.deepEqual(getCompatibleZones("motorcycle", "guest"), ["motorcycle"]);
+  assert.deepEqual(getCompatibleZones("van_service", "guest"), ["van_service", "car_suv"]);
 });

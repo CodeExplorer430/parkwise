@@ -2,30 +2,31 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from "recharts";
 import { analyticsApi } from "@/lib/api";
+import type { ReportPeriod } from "@/types/parking";
 
-const COLORS = ["#1e40af", "#059669", "#7c3aed"];
+const COLORS = ["#0B2A5B", "#15803D", "#C88A1E"];
 
-export const CustomerStats = () => {
+export const CustomerStats = ({ period = "weekly" }: { period?: ReportPeriod }) => {
   const { data, isLoading } = useQuery({
-    queryKey: ["analytics"],
-    queryFn: () => analyticsApi.get(),
+    queryKey: ["analytics", period],
+    queryFn: () => analyticsApi.get(period),
   });
 
   const distribution = data?.passDistribution ?? [];
   const hasEntries = distribution.some((d) => d.value > 0);
 
   return (
-    <Card className="col-span-1 lg:col-span-4 border-slate-200 shadow-sm">
+    <Card className="col-span-1 lg:col-span-4 border border-border bg-card">
       <CardHeader>
-        <CardTitle>Pass Category Breakdown</CardTitle>
+        <CardTitle>Campus Pass Breakdown</CardTitle>
         <CardDescription>Share of Guest, BCP Sticker, and VIP sessions</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="h-[280px] w-full flex items-center justify-center">
+        <div className="h-[260px] w-full flex items-center justify-center">
           {isLoading ? (
-            <span className="text-sm text-slate-500">Loading pass distribution...</span>
+            <span className="text-sm text-muted-foreground">Loading pass distribution...</span>
           ) : !hasEntries ? (
-            <span className="text-sm text-slate-500">No recorded sessions yet.</span>
+            <span className="text-sm text-muted-foreground">No recorded sessions yet.</span>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -33,7 +34,7 @@ export const CustomerStats = () => {
                   data={distribution}
                   cx="50%"
                   cy="50%"
-                  outerRadius={95}
+                  outerRadius={88}
                   dataKey="value"
                   nameKey="name"
                 >

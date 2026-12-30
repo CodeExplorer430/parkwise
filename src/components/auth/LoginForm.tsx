@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,7 +33,7 @@ export const LoginForm = () => {
       const message =
         error instanceof ApiError
           ? error.message
-          : "Unable to connect to the ParkWise backend API.";
+          : "Unable to reach the ParkWise PHP API. Check your server connection.";
       setErrorMessage(message);
       toast({
         title: "Sign-in failed",
@@ -52,11 +52,11 @@ export const LoginForm = () => {
   };
 
   return (
-    <Card className="w-full max-w-md mx-auto border-slate-200 shadow-sm">
+    <Card className="w-full max-w-md mx-auto border border-border bg-card">
       <CardHeader>
         <CardTitle>Campus Portal Sign In</CardTitle>
         <CardDescription>
-          Sign in with your BCP email or gate attendant username
+          Enter your BCP email or gate attendant username to continue
         </CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
@@ -64,12 +64,12 @@ export const LoginForm = () => {
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
             >
               {errorMessage}
             </div>
           )}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label htmlFor="identifier">Email or Username</Label>
             <Input
               id="identifier"
@@ -81,8 +81,16 @@ export const LoginForm = () => {
               required
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              <Link
+                to="/forgot-password"
+                className="text-xs font-medium text-primary hover:underline underline-offset-4"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <Input
               id="password"
               type="password"
@@ -93,18 +101,19 @@ export const LoginForm = () => {
               required
             />
           </div>
-          <div className="rounded-md bg-slate-50 border border-slate-200 p-3 space-y-2">
-            <p className="text-xs font-medium text-slate-700">
-              Quick Demo Credentials (Synthetic Seed Accounts):
-            </p>
-            <div className="flex flex-wrap gap-2">
+
+          <details className="rounded-lg border border-border bg-muted/40 p-3">
+            <summary className="cursor-pointer text-xs font-semibold text-foreground">
+              Local Campus Demo Accounts (Synthetic Seed Data)
+            </summary>
+            <div className="mt-2.5 flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => fillDemo("admin@bcp.edu.ph", "Admin@123")}
               >
-                Admin
+                Fill Admin
               </Button>
               <Button
                 type="button"
@@ -112,7 +121,7 @@ export const LoginForm = () => {
                 size="sm"
                 onClick={() => fillDemo("attendant@bcp.edu.ph", "Attendant@123")}
               >
-                Gate Attendant
+                Fill Gate Attendant
               </Button>
               <Button
                 type="button"
@@ -120,18 +129,21 @@ export const LoginForm = () => {
                 size="sm"
                 onClick={() => fillDemo("student.demo@bcp.edu.ph", "Student@123")}
               >
-                BSIT Driver
+                Fill BSIT Driver
               </Button>
             </div>
-          </div>
+          </details>
         </CardContent>
         <CardFooter className="flex flex-col space-y-3">
-          <Button type="submit" disabled={isLoading} className="w-full bg-blue-800 hover:bg-blue-900">
+          <Button type="submit" disabled={isLoading} className="w-full">
             {isLoading ? "Signing in..." : "Sign In"}
           </Button>
-          <Button type="button" variant="link" onClick={() => navigate("/signup")}>
-            Need a student or visitor account? Create one
-          </Button>
+          <p className="text-xs text-muted-foreground text-center">
+            New student, faculty member, or visitor?{" "}
+            <Link to="/signup" className="font-medium text-primary hover:underline underline-offset-4">
+              Create a campus account
+            </Link>
+          </p>
         </CardFooter>
       </form>
     </Card>

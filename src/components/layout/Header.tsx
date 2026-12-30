@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { AccessibilityMenu } from "@/components/layout/AccessibilityMenu";
 import { useAuth } from "@/lib/auth";
 import { useNavigate } from "react-router-dom";
 
@@ -7,38 +8,42 @@ export const Header = () => {
   const { user } = useAuth();
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200">
-      <div className="container mx-auto px-4 h-16 flex items-center justify-between">
+    <header className="no-print sticky top-0 z-50 bg-card/95 backdrop-blur-sm border-b border-border">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="flex items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 rounded-md"
+          className="flex items-center gap-2.5 sm:gap-3 text-left rounded-md py-1 shrink-0"
         >
           <img
             src="/bcp-logo.png"
-            alt="Bestlink College of the Philippines Logo"
-            className="h-10 w-10 object-contain"
+            alt="Bestlink College of the Philippines Official Seal"
+            className="h-9 sm:h-10 w-auto object-contain shrink-0"
           />
           <div>
-            <span className="block text-lg font-bold leading-tight text-slate-900">ParkWise</span>
-            <span className="block text-xs text-slate-600">
+            <span className="block text-base sm:text-lg font-bold leading-none text-foreground">
+              ParkWise
+            </span>
+            <span className="hidden sm:block text-xs text-muted-foreground mt-0.5">
               BCP — Millionaire&apos;s Village Campus
             </span>
           </div>
         </button>
 
-        <nav aria-label="Primary" className="flex items-center gap-3">
+        <nav aria-label="Primary navigation" className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <AccessibilityMenu />
           {user ? (
-            <Button onClick={() => navigate(user.role === "admin" ? "/admin" : "/dashboard")}>
+            <Button size="sm" onClick={() => navigate(user.role === "admin" ? "/admin" : "/dashboard")}>
               Open Portal
             </Button>
           ) : (
             <>
-              <Button variant="ghost" onClick={() => navigate("/login")}>
+              <Button variant="ghost" size="sm" className="sm:h-10 sm:px-4" onClick={() => navigate("/login")}>
                 Sign In
               </Button>
-              <Button className="bg-blue-800 hover:bg-blue-900" onClick={() => navigate("/signup")}>
-                Register Vehicle
+              <Button size="sm" className="sm:h-10 sm:px-4" onClick={() => navigate("/signup")}>
+                <span className="hidden sm:inline">Register Vehicle</span>
+                <span className="sm:hidden">Register</span>
               </Button>
             </>
           )}

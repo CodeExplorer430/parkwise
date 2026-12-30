@@ -1,15 +1,28 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { ApiError, authApi } from "@/lib/api";
 
 export const CustomerProfile = () => {
   const { user, setUser } = useAuth();
+  const navigate = useNavigate();
   const { toast } = useToast();
 
   const [fullName, setFullName] = useState("");
@@ -18,6 +31,8 @@ export const CustomerProfile = () => {
   const [address, setAddress] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -39,10 +54,7 @@ export const CustomerProfile = () => {
       });
       setUser(res.user);
       setIsEditing(false);
-      toast({
-        title: "Profile saved",
-        description: "Your campus profile has been updated.",
-      });
+      toast({ title: "Profile saved", description: "Your campus profile has been updated." });
     } catch (error) {
       toast({
         title: "Update failed",
@@ -54,12 +66,30 @@ export const CustomerProfile = () => {
     }
   };
 
-  if (!user) {
-    return null;
-  }
+  const handleDeleteAccount = async () => {
+    if (!deletePassword) return;
+    setIsDeleting(true);
+    try {
+      await authApi.deleteAccount(deletePassword);
+      setUser(null);
+      toast({ title: "Account deleted", description: "Your profile has been permanently removed." });
+      navigate("/");
+    } catch (error) {
+      toast({
+        title: "Deletion failed",
+        description: error instanceof ApiError ? error.message : "Incorrect password confirmation.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeleting(false);
+      setDeletePassword("");
+    }
+  };
+
+  if (!user) return null;
 
   return (
-    <Card className="max-w-2xl border-slate-200 shadow-sm">
+    <Card className="max-w-2xl border border-border bg-card">
       <CardHeader className="flex flex-row items-center justify-between gap-4">
         <div>
           <CardTitle className="flex items-center gap-2">
@@ -75,7 +105,6 @@ export const CustomerProfile = () => {
         <Button
           variant={isEditing ? "default" : "outline"}
           disabled={isSaving}
-          className={isEditing ? "bg-blue-800 hover:bg-blue-900" : ""}
           onClick={() => (isEditing ? void handleSave() : setIsEditing(true))}
         >
           {isSaving ? "Saving..." : isEditing ? "Save Profile" : "Edit Profile"}
@@ -120,6 +149,50 @@ export const CustomerProfile = () => {
             onChange={(e) => setAddress(e.target.value)}
           />
         </div>
+
+        {user.role !== "admin" && (
+          <div className="pt-4 mt-4 border-t border-border flex items-center justify-between gap-4">
+            <div>
+              <div className="text-sm font-semibold text-destructive">Delete Account</div>
+              <p className="text-xs text-muted-foreground">
+                Permanently remove your profile under RA 10173 data subject rights.
+              </p>
+            </div>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button type="button" variant="destructive" size="sm">
+                  Delete Account
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Confirm permanent account deletion</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Enter your current password to permanently delete your ParkWise account.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <div className="py-2 space-y-1.5">
+                  <Label htmlFor="delete-account-pw">Current Password</Label>
+                  <Input
+                    id="delete-account-pw"
+                    type="password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                  />
+                </div>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    disabled={!deletePassword || isDeleting}
+                    onClick={() => void handleDeleteAccount()}
+                  >
+                    {isDeleting ? "Deleting..." : "Permanently Delete"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

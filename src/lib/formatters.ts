@@ -35,12 +35,16 @@ export function getPassCategoryLabel(category: PassCategory): string {
 
 export function getZoneLabel(zone: SlotZone): string {
   switch (zone) {
-    case "2wheels":
-      return "2 Wheels";
-    case "3_4wheels":
-      return "3–4 Wheels";
-    case "6plus_wheels":
-      return "6+ Wheels";
+    case "bicycle_ebike":
+      return "Bicycle / E-Bike";
+    case "motorcycle":
+      return "Motorcycle (2W)";
+    case "tricycle_etrike":
+      return "Tricycle / E-Trike";
+    case "car_suv":
+      return "Car / SUV (4W)";
+    case "van_service":
+      return "Service Van";
     case "vip":
       return "VIP Bay";
     case "pwd":
@@ -52,13 +56,14 @@ export function getZoneLabel(zone: SlotZone): string {
 
 export function getWheelImage(vehicleTypeId: string): string {
   switch (vehicleTypeId) {
-    case "2wheels":
+    case "bicycle_ebike":
+    case "motorcycle":
       return "/images/2wheel.jpg";
-    case "3wheels":
+    case "tricycle_etrike":
       return "/images/3wheel.jpg";
-    case "6plus_wheels":
+    case "van_service":
       return "/images/8wheel.jpg";
-    case "4wheels":
+    case "car_suv":
     default:
       return "/images/4wheel.jpg";
   }
@@ -66,17 +71,19 @@ export function getWheelImage(vehicleTypeId: string): string {
 
 export function getCompatibleZones(vehicleTypeId: string, passCategory: PassCategory): SlotZone[] {
   if (passCategory === "vip") {
-    return ["vip", "3_4wheels"];
+    return ["vip", "car_suv"];
   }
   switch (vehicleTypeId) {
-    case "2wheels":
-      return ["2wheels"];
-    case "3wheels":
-      return ["3_4wheels", "pwd"];
-    case "6plus_wheels":
-      return ["6plus_wheels"];
-    case "4wheels":
+    case "bicycle_ebike":
+      return ["bicycle_ebike"];
+    case "motorcycle":
+      return ["motorcycle"];
+    case "tricycle_etrike":
+      return ["tricycle_etrike", "pwd"];
+    case "van_service":
+      return ["van_service", "car_suv"];
+    case "car_suv":
     default:
-      return ["3_4wheels", "pwd"];
+      return ["car_suv", "pwd"];
   }
 }

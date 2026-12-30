@@ -1,7 +1,16 @@
 export type UserRole = "admin" | "attendant" | "customer";
 export type PassCategory = "guest" | "sticker" | "vip";
-export type SlotZone = "2wheels" | "3_4wheels" | "6plus_wheels" | "vip" | "pwd";
+export type PaymentMethod = "cash" | "gcash" | "maya" | "exempt";
+export type SlotZone =
+  | "bicycle_ebike"
+  | "motorcycle"
+  | "tricycle_etrike"
+  | "car_suv"
+  | "van_service"
+  | "vip"
+  | "pwd";
 export type SlotStatus = "available" | "occupied" | "reserved" | "maintenance";
+export type ReportPeriod = "daily" | "weekly" | "monthly";
 
 export interface AuthUser {
   id: number;
@@ -14,12 +23,21 @@ export interface AuthUser {
   address: string;
 }
 
+export interface CustomerSummary extends AuthUser {
+  vehicleCount: number;
+  sessionCount: number;
+  totalSpent: number;
+  createdAt: string;
+}
+
 export interface VehicleType {
   id: string;
   name: string;
   description: string;
   maxHeight: number;
   maxLength: number;
+  graceMinutes: number;
+  overstayThresholdMinutes: number;
   baseRate: number;
   hourlyRate: number;
   maxDaily: number;
@@ -37,6 +55,8 @@ export interface ParkingType {
 export interface FeeStructure {
   vehicleTypeId: string;
   vehicleTypeName: string;
+  graceMinutes: number;
+  overstayThresholdMinutes: number;
   baseRate: number;
   hourlyRate: number;
   maxDaily: number;
@@ -72,6 +92,8 @@ export interface ActiveSlotSession {
   entryTime: string;
   durationMinutes: number;
   estimatedFee: number;
+  isOverstay: boolean;
+  overstayThresholdMinutes: number;
 }
 
 export interface ParkingSlot {
@@ -88,6 +110,7 @@ export interface ParkingSlot {
 export interface ParkingSession {
   id: number;
   referenceNumber: string;
+  receiptNumber: string | null;
   slotId: number;
   slotCode: string;
   zone: SlotZone;
@@ -102,13 +125,35 @@ export interface ParkingSession {
   entryTime: string;
   exitTime: string | null;
   durationMinutes: number;
+  graceMinutes: number;
+  isOverstay: boolean;
   amountDue: number;
+  manualAdjustment: number;
+  adjustmentReason: string;
+  paymentMethod: PaymentMethod;
   paymentStatus: "unpaid" | "paid" | "exempt";
   status: "parked" | "completed";
   notes: string;
 }
 
+export interface NotificationItem {
+  id: string;
+  type: "overstay" | "capacity" | "entry" | "exit";
+  severity: "high" | "medium" | "info";
+  title: string;
+  message: string;
+  timestamp: string;
+  referenceNumber: string | null;
+}
+
+export interface NotificationsPayload {
+  unreadCount: number;
+  alerts: NotificationItem[];
+  recentActivity: NotificationItem[];
+}
+
 export interface AnalyticsPayload {
+  period: ReportPeriod;
   kpis: {
     activeVehicles: number;
     availableSlots: number;
@@ -116,6 +161,7 @@ export interface AnalyticsPayload {
     totalSlots: number;
     occupancyRate: number;
     todayRevenue: number;
+    periodRevenue: number;
     avgDurationHours: number;
     totalSessions: number;
   };
@@ -133,5 +179,16 @@ export interface AnalyticsPayload {
     name: string;
     key: PassCategory;
     value: number;
+  }>;
+  zoneOccupancy: Array<{
+    zone: SlotZone;
+    total: number;
+    occupied: number;
+    available: number;
+    occupancyRate: number;
+  }>;
+  topBays: Array<{
+    slotCode: string;
+    sessions: number;
   }>;
 }

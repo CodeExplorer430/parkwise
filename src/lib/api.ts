@@ -1,13 +1,18 @@
 import type {
   AnalyticsPayload,
   AuthUser,
+  CustomerSummary,
   FeeStructure,
+  NotificationsPayload,
   ParkingSession,
   ParkingSlot,
   ParkingType,
   PassCategory,
+  PaymentMethod,
+  ReportPeriod,
   SlotStatus,
   SlotZone,
+  UserRole,
   Vehicle,
   VehicleType,
 } from "@/types/parking";
@@ -92,10 +97,69 @@ export const authApi = {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
+  deleteAccount: (password: string) =>
+    apiFetch<{ message: string }>("/auth/me.php", {
+      method: "DELETE",
+      body: JSON.stringify({ password }),
+    }),
+  forgotPassword: (email: string) =>
+    apiFetch<{ message: string; expiresAt?: string; localResetCode?: string }>(
+      "/auth/forgot_password.php",
+      {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      }
+    ),
+  resetPassword: (payload: {
+    email: string;
+    code: string;
+    newPassword: string;
+    confirmPassword: string;
+  }) =>
+    apiFetch<{ message: string }>("/auth/reset_password.php", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+};
+
+export const customersApi = {
+  list: () => apiFetch<{ customers: CustomerSummary[] }>("/customers.php"),
+  create: (payload: {
+    fullName: string;
+    email: string;
+    password: string;
+    role: UserRole;
+    phone?: string;
+    departmentOrCourse?: string;
+    address?: string;
+  }) =>
+    apiFetch<{ message: string; id: number }>("/customers.php", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  update: (payload: {
+    id: number;
+    fullName: string;
+    role: UserRole;
+    phone: string;
+    departmentOrCourse: string;
+    address: string;
+  }) =>
+    apiFetch<{ message: string }>("/customers.php", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: number) =>
+    apiFetch<{ message: string }>(`/customers.php?id=${encodeURIComponent(String(id))}`, {
+      method: "DELETE",
+    }),
 };
 
 export const vehiclesApi = {
-  list: () => apiFetch<{ vehicles: Vehicle[] }>("/vehicles.php"),
+  list: (userId?: number) =>
+    apiFetch<{ vehicles: Vehicle[] }>(
+      userId ? `/vehicles.php?userId=${encodeURIComponent(String(userId))}` : "/vehicles.php"
+    ),
   create: (payload: {
     plateNumber: string;
     vehicleTypeId: string;
@@ -111,6 +175,21 @@ export const vehiclesApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  update: (payload: {
+    id: number;
+    plateNumber: string;
+    vehicleTypeId: string;
+    brand: string;
+    model: string;
+    color: string;
+    passCategory: PassCategory;
+    stickerNumber?: string;
+    ownerName?: string;
+  }) =>
+    apiFetch<{ message: string; vehicle: Vehicle }>("/vehicles.php", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
   remove: (id: number) =>
     apiFetch<{ message: string }>(`/vehicles.php?id=${encodeURIComponent(String(id))}`, {
       method: "DELETE",
@@ -120,6 +199,11 @@ export const vehiclesApi = {
 export const slotsApi = {
   list: (zone?: SlotZone) =>
     apiFetch<{ slots: ParkingSlot[] }>(zone ? `/slots.php?zone=${encodeURIComponent(zone)}` : "/slots.php"),
+  create: (payload: { slotCode: string; zone: SlotZone; parkingTypeId: string }) =>
+    apiFetch<{ message: string; id: number }>("/slots.php", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   updateStatus: (id: number, status: Exclude<SlotStatus, "occupied">) =>
     apiFetch<{ message: string }>("/slots.php", {
       method: "PUT",
@@ -128,14 +212,20 @@ export const slotsApi = {
 };
 
 export const sessionsApi = {
-  list: (status?: "parked" | "completed") =>
-    apiFetch<{ sessions: ParkingSession[] }>(
-      status ? `/sessions.php?status=${encodeURIComponent(status)}` : "/sessions.php"
-    ),
+  list: (params?: { status?: "parked" | "completed"; vehicleId?: number; plate?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.vehicleId) query.set("vehicleId", String(params.vehicleId));
+    if (params?.plate) query.set("plate", params.plate);
+    const qs = query.toString();
+    return apiFetch<{ sessions: ParkingSession[] }>(qs ? `/sessions.php?${qs}` : "/sessions.php");
+  },
   lookup: (query: string) =>
     apiFetch<{ sessions: ParkingSession[] }>(`/sessions.php?lookup=${encodeURIComponent(query)}`),
   timeIn: (payload: {
-    slotId: number;
+    slotId?: number;
+    autoAssign?: boolean;
+    clientRequestId?: string;
     plateNumber: string;
     vehicleTypeId: string;
     passCategory: PassCategory;
@@ -153,6 +243,9 @@ export const sessionsApi = {
     slotId?: number;
     lookup?: string;
     referenceNumber?: string;
+    paymentMethod?: PaymentMethod;
+    manualAdjustment?: number;
+    adjustmentReason?: string;
   }) =>
     apiFetch<{ message: string; session: ParkingSession }>("/sessions.php", {
       method: "PUT",
@@ -171,8 +264,28 @@ export const feesApi = {
 
 export const typesApi = {
   list: () => apiFetch<{ vehicleTypes: VehicleType[]; parkingTypes: ParkingType[] }>("/types.php"),
+  saveVehicleType: (method: "POST" | "PUT", payload: VehicleType) =>
+    apiFetch<{ message: string }>("/types.php", {
+      method,
+      body: JSON.stringify({ entity: "vehicleType", ...payload }),
+    }),
+  saveParkingType: (method: "POST" | "PUT", payload: ParkingType) =>
+    apiFetch<{ message: string }>("/types.php", {
+      method,
+      body: JSON.stringify({ entity: "parkingType", ...payload }),
+    }),
+  remove: (entity: "vehicleType" | "parkingType", id: string) =>
+    apiFetch<{ message: string }>(
+      `/types.php?entity=${encodeURIComponent(entity)}&id=${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    ),
 };
 
 export const analyticsApi = {
-  get: () => apiFetch<AnalyticsPayload>("/analytics.php"),
+  get: (period: ReportPeriod = "weekly") =>
+    apiFetch<AnalyticsPayload>(`/analytics.php?period=${encodeURIComponent(period)}`),
+};
+
+export const notificationsApi = {
+  get: () => apiFetch<NotificationsPayload>("/notifications.php"),
 };

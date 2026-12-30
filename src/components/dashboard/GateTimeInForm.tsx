@@ -4,18 +4,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useAccessibility } from "@/lib/accessibility";
 import { ApiError, sessionsApi, slotsApi, typesApi } from "@/lib/api";
+import { enqueueGateTimeIn } from "@/lib/offlineQueue";
 import {
   formatPeso,
   getCompatibleZones,
   getPassCategoryLabel,
-  getWheelImage,
   getZoneLabel,
 } from "@/lib/formatters";
 import type { ParkingSession, PassCategory } from "@/types/parking";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Sparkles } from "lucide-react";
 
 interface GateTimeInFormProps {
   onSuccess: () => Promise<void>;
@@ -23,8 +25,10 @@ interface GateTimeInFormProps {
 
 export const GateTimeInForm = ({ onSuccess }: GateTimeInFormProps) => {
   const { toast } = useToast();
+  const { announce } = useAccessibility();
   const [passCategory, setPassCategory] = useState<PassCategory>("guest");
-  const [vehicleTypeId, setVehicleTypeId] = useState("4wheels");
+  const [vehicleTypeId, setVehicleTypeId] = useState("car_suv");
+  const [autoAssign, setAutoAssign] = useState(true);
   const [plateNumber, setPlateNumber] = useState("");
   const [stickerNumber, setStickerNumber] = useState("");
   const [vipName, setVipName] = useState("");
@@ -54,7 +58,7 @@ export const GateTimeInForm = ({ onSuccess }: GateTimeInFormProps) => {
   const handleTimeIn = async (e: React.FormEvent) => {
     e.preventDefault();
     const chosenSlotId = Number(selectedSlotId || compatibleAvailableSlots[0]?.id || 0);
-    if (!chosenSlotId) {
+    if (!autoAssign && !chosenSlotId) {
       toast({
         title: "No available bay",
         description: "All parking bays are currently occupied or unavailable.",
@@ -63,17 +67,31 @@ export const GateTimeInForm = ({ onSuccess }: GateTimeInFormProps) => {
       return;
     }
 
+    const payload = {
+      autoAssign,
+      slotId: autoAssign ? undefined : chosenSlotId,
+      plateNumber: plateNumber.trim(),
+      vehicleTypeId,
+      passCategory,
+      stickerNumber: passCategory === "sticker" ? stickerNumber.trim() : undefined,
+      vipName: passCategory === "vip" ? vipName.trim() : undefined,
+      driverName: driverName.trim(),
+    };
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      enqueueGateTimeIn(payload);
+      window.dispatchEvent(new Event("parkwise-queue-updated"));
+      setPlateNumber("");
+      toast({
+        title: "Queued offline",
+        description: `Check-in for ${payload.plateNumber} saved locally and will auto-sync when online.`,
+      });
+      return;
+    }
+
     setIsCheckingIn(true);
     try {
-      const res = await sessionsApi.timeIn({
-        slotId: chosenSlotId,
-        plateNumber: plateNumber.trim(),
-        vehicleTypeId,
-        passCategory,
-        stickerNumber: passCategory === "sticker" ? stickerNumber.trim() : undefined,
-        vipName: passCategory === "vip" ? vipName.trim() : undefined,
-        driverName: driverName.trim(),
-      });
+      const res = await sessionsApi.timeIn(payload);
       setLastCheckIn(res.session);
       setPlateNumber("");
       setStickerNumber("");
@@ -81,10 +99,9 @@ export const GateTimeInForm = ({ onSuccess }: GateTimeInFormProps) => {
       setDriverName("");
       setSelectedSlotId("");
       await onSuccess();
-      toast({
-        title: "Time-In recorded",
-        description: `Reference ${res.session.referenceNumber} assigned to bay ${res.session.slotCode}.`,
-      });
+      const msg = `Reference ${res.session.referenceNumber} assigned to bay ${res.session.slotCode}.`;
+      announce(msg);
+      toast({ title: "Time-In recorded", description: msg });
     } catch (error) {
       toast({
         title: "Time-In failed",
@@ -100,54 +117,28 @@ export const GateTimeInForm = ({ onSuccess }: GateTimeInFormProps) => {
     <div className="space-y-6">
       <form onSubmit={handleTimeIn} className="space-y-5">
         <div className="space-y-2">
-          <Label>1. Select Entry Pass Category</Label>
+          <Label>Entry Pass Category</Label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {(["guest", "sticker", "vip"] as PassCategory[]).map((cat) => (
               <button
                 key={cat}
                 type="button"
+                aria-pressed={passCategory === cat}
                 onClick={() => {
                   setPassCategory(cat);
                   setSelectedSlotId("");
                 }}
                 className={`p-3 rounded-lg border text-left transition-colors ${
                   passCategory === cat
-                    ? "border-blue-700 bg-blue-50 text-blue-950"
-                    : "border-slate-200 bg-white hover:bg-slate-50"
+                    ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary"
+                    : "border-border bg-card hover:bg-muted/40"
                 }`}
               >
                 <div className="font-semibold text-sm">{getPassCategoryLabel(cat)}</div>
-                <div className="text-xs text-slate-600 mt-0.5">
-                  {cat === "guest" && "Auto-issues BCP Reference Number"}
-                  {cat === "sticker" && "Applies registered BCP sticker discount"}
-                  {cat === "vip" && "Exempt from campus parking fees"}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <Label>2. Select Vehicle Wheel Class</Label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {(typesData?.vehicleTypes ?? []).map((vt) => (
-              <button
-                key={vt.id}
-                type="button"
-                onClick={() => {
-                  setVehicleTypeId(vt.id);
-                  setSelectedSlotId("");
-                }}
-                className={`rounded-lg border overflow-hidden text-left transition-colors ${
-                  vehicleTypeId === vt.id
-                    ? "border-blue-700 ring-2 ring-blue-200 bg-blue-50"
-                    : "border-slate-200 bg-white hover:bg-slate-50"
-                }`}
-              >
-                <img src={getWheelImage(vt.id)} alt={vt.name} className="h-20 w-full object-cover" />
-                <div className="p-2">
-                  <div className="text-xs font-semibold text-slate-900 truncate">{vt.name}</div>
-                  <div className="text-xs text-slate-600">{formatPeso(vt.baseRate)} base</div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  {cat === "guest" && "Issues BCP-YYYYMMDD-XXXX ticket"}
+                  {cat === "sticker" && "Applies campus sticker discount"}
+                  {cat === "vip" && "Exempt VIP / Official bay"}
                 </div>
               </button>
             ))}
@@ -156,33 +147,74 @@ export const GateTimeInForm = ({ onSuccess }: GateTimeInFormProps) => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="gate-plate">Plate Number</Label>
-            <Input
-              id="gate-plate"
-              required
-              placeholder="e.g. NGA-4821"
-              value={plateNumber}
-              onChange={(e) => setPlateNumber(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="gate-slot">Assign Available Bay</Label>
+            <Label htmlFor="gate-vehicle-type">Allowed Campus Vehicle Category</Label>
             <Select
-              value={selectedSlotId || String(compatibleAvailableSlots[0]?.id ?? "")}
-              onValueChange={setSelectedSlotId}
+              value={vehicleTypeId}
+              onValueChange={(val) => {
+                setVehicleTypeId(val);
+                setSelectedSlotId("");
+              }}
             >
-              <SelectTrigger id="gate-slot">
-                <SelectValue placeholder="Choose available bay" />
+              <SelectTrigger id="gate-vehicle-type">
+                <SelectValue placeholder="Choose vehicle category" />
               </SelectTrigger>
               <SelectContent>
-                {compatibleAvailableSlots.map((slot) => (
-                  <SelectItem key={slot.id} value={String(slot.id)}>
-                    {slot.slotCode} — {getZoneLabel(slot.zone)} ({slot.parkingTypeName})
+                {(typesData?.vehicleTypes ?? []).map((vt) => (
+                  <SelectItem key={vt.id} value={vt.id}>
+                    {vt.name} — {formatPeso(vt.baseRate)} base ({vt.graceMinutes}m grace)
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="gate-plate">LTO Plate / E-Bike Tag</Label>
+            <Input
+              id="gate-plate"
+              required
+              className="font-data uppercase"
+              placeholder="e.g. NGA-4821 or D2K-841"
+              value={plateNumber}
+              onChange={(e) => setPlateNumber(e.target.value)}
+            />
+          </div>
+
+          <div className="md:col-span-2 flex items-center justify-between rounded-lg border border-border bg-muted/30 px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+              <div>
+                <Label htmlFor="gate-auto-assign" className="text-sm font-medium">
+                  Auto-Assign Nearest Compatible Bay
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Server locks and allocates the next free bay in the matching campus zone
+                </p>
+              </div>
+            </div>
+            <Switch id="gate-auto-assign" checked={autoAssign} onCheckedChange={setAutoAssign} />
+          </div>
+
+          {!autoAssign && (
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="gate-slot">Manual Bay Selection</Label>
+              <Select
+                value={selectedSlotId || String(compatibleAvailableSlots[0]?.id ?? "")}
+                onValueChange={setSelectedSlotId}
+              >
+                <SelectTrigger id="gate-slot">
+                  <SelectValue placeholder="Choose available bay" />
+                </SelectTrigger>
+                <SelectContent>
+                  {compatibleAvailableSlots.map((slot) => (
+                    <SelectItem key={slot.id} value={String(slot.id)}>
+                      {slot.slotCode} — {getZoneLabel(slot.zone)} ({slot.parkingTypeName})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {passCategory === "sticker" && (
             <div className="space-y-1.5">
@@ -190,7 +222,8 @@ export const GateTimeInForm = ({ onSuccess }: GateTimeInFormProps) => {
               <Input
                 id="gate-sticker"
                 required
-                placeholder="e.g. BCP-STK-2024-014"
+                className="font-data uppercase"
+                placeholder="e.g. BCP-MV-2026-0104"
                 value={stickerNumber}
                 onChange={(e) => setStickerNumber(e.target.value)}
               />
@@ -203,7 +236,7 @@ export const GateTimeInForm = ({ onSuccess }: GateTimeInFormProps) => {
               <Input
                 id="gate-vip"
                 required
-                placeholder="e.g. Campus Director"
+                placeholder="e.g. Dr. Maria Lourdes Reyes (VPAA)"
                 value={vipName}
                 onChange={(e) => setVipName(e.target.value)}
               />
@@ -223,8 +256,7 @@ export const GateTimeInForm = ({ onSuccess }: GateTimeInFormProps) => {
 
         <Button
           type="submit"
-          disabled={isCheckingIn || compatibleAvailableSlots.length === 0}
-          className="bg-blue-800 hover:bg-blue-900"
+          disabled={isCheckingIn || (!autoAssign && compatibleAvailableSlots.length === 0)}
         >
           {isCheckingIn ? "Recording Time-In..." : "Confirm Gate Time-In"}
         </Button>
@@ -233,21 +265,23 @@ export const GateTimeInForm = ({ onSuccess }: GateTimeInFormProps) => {
       {lastCheckIn && (
         <div
           role="status"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start gap-3">
             <CheckCircle2 className="h-5 w-5 text-emerald-700 mt-0.5" aria-hidden="true" />
             <div>
               <p className="font-semibold text-emerald-950">
-                Entry Ticket Issued: {lastCheckIn.referenceNumber}
+                Entry Ticket Issued:{" "}
+                <span className="font-data">{lastCheckIn.referenceNumber}</span>
               </p>
-              <p className="text-sm text-emerald-800">
-                Plate {lastCheckIn.plateNumber} • Bay {lastCheckIn.slotCode} •{" "}
+              <p className="text-sm text-emerald-900">
+                Plate <span className="font-data font-semibold">{lastCheckIn.plateNumber}</span> •
+                Bay <span className="font-data font-semibold">{lastCheckIn.slotCode}</span> •{" "}
                 {getPassCategoryLabel(lastCheckIn.passCategory)}
               </p>
             </div>
           </div>
-          <Badge className="bg-emerald-700 text-white self-start sm:self-center">PARKED</Badge>
+          <Badge className="bg-emerald-800 text-white self-start sm:self-center">PARKED</Badge>
         </div>
       )}
     </div>
