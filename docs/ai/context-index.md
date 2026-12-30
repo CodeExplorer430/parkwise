@@ -21,6 +21,7 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 | `001` | [specs/001-parkwise-bcp-consolidation/](../../specs/001-parkwise-bcp-consolidation/spec.md) | Verified (Gate B1) |
 | `002` | [specs/002-docker-ide-runtime-portability/](../../specs/002-docker-ide-runtime-portability/spec.md) | Verified (Docker MariaDB 11.4 + Gate B1) |
 | `003` | [specs/003-audit-full-features-impeccable-ui/](../../specs/003-audit-full-features-impeccable-ui/spec.md) | Verified (11/11 `.docx` features + Impeccable UI + WCAG 2.2 AA) |
+| `004` | [specs/004-sidebar-app-shell-tablet-barcode-qr/](../../specs/004-sidebar-app-shell-tablet-barcode-qr/spec.md) | Active Sidebar App Shell, Tablet Support, Barcode/QR & Free Cloud |
 
 ## Architecture Decision Records (ADRs)
 
@@ -32,14 +33,16 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 | `ADR-004` | BCP Campus Pass Categories & Fee Calculation Model | [ADR-004](../adr/ADR-004-bcp-campus-pass-categories-and-fee-calculation.md) |
 | `ADR-005` | Dockerized MariaDB Testing & Cross-Runtime Portability | [ADR-005](../adr/ADR-005-docker-testing-and-cross-runtime-portability.md) |
 | `ADR-006` | Full 11-Module Campus Feature Set, Realistic Vehicle Taxonomy & Impeccable Design System | [ADR-006](../adr/ADR-006-full-campus-feature-set-and-design-system.md) |
+| `ADR-007` | Sidebar App Shell, Barcode/QR Gate Ticketing & $0 Free-Tier Cloud Architecture | [ADR-007](../adr/ADR-007-sidebar-app-shell-barcode-qr-and-free-cloud.md) |
 
 ## Technical Source Map
 
 - **Database Schema:** `database/schema.sql` (MySQL/MariaDB authoritative) & `backend/tests/test_schema_sqlite.sql` (isolated test mirror)
 - **Backend Core:** `backend/config/{db,bootstrap}.php`, `backend/lib/{fee_calculator,validators}.php`
 - **Backend REST API:** `backend/api/{health,vehicles,slots,sessions,fees,types,analytics,customers,notifications}.php` and `backend/api/auth/{login,signup,logout,me,forgot_password,reset_password}.php`
-- **Frontend Core:** `src/types/parking.ts`, `src/lib/{api,auth,formatters,accessibility,offlineQueue}.ts(x)`
-- **Frontend UI:** `src/pages/{Index,Login,SignUp,ForgotPassword,Dashboard,AdminDashboard}.tsx`, `src/components/layout/{AccessibilityMenu,Footer,Header,Navbar}.tsx`, `src/components/dashboard/*`
+- **Frontend Core:** `src/types/parking.ts`, `src/lib/{api,auth,formatters,accessibility,offlineQueue,barcode}.ts(x)`
+- **Frontend UI:** `src/pages/{Index,Login,SignUp,ForgotPassword,Dashboard,AdminDashboard}.tsx`, `src/components/layout/{AppShell,CommandPalette,AccessibilityMenu,Footer,Header}.tsx`, `src/components/dashboard/*`
+- **Cloud & Deployment:** `render.yaml`, `vercel.json`, `netlify.toml`, `docker/entrypoint.sh`, `scripts/{render-keepalive.sh,seed-remote-db.php}`, `.github/workflows/render-keepalive.yml`, `docs/deployment/free-tier-cloud-deploy.md`
 - **PWA & Assets:** `public/manifest.webmanifest`, `public/sw.js`, `public/images/bcp-mv-campus-hero.jpg`, `public/fonts/*`
 - **Verification Gate:** `scripts/verify.sh`, `scripts/check-file-size.sh`, `scripts/test-docker.sh`, `backend/tests/run.php`, `src/lib/__tests__/formatters.test.ts`
 - **Development Guides:** `docs/development/local-environments.md`, `docs/development/ide-setup.md`

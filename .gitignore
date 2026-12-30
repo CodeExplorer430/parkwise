@@ -60,6 +60,8 @@ Thumbs.db
 *.sln
 *.sw?
 
-# DDEV local generated state (keep .ddev/config.yaml)
+# DDEV & Cloud CLI local state (keep .ddev/config.yaml)
 .ddev/*
 !.ddev/config.yaml
+.vercel/
+.netlify/

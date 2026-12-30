@@ -5,7 +5,7 @@
 ## Modes
 
 - **Persuade (`/` Landing Page):** Architectural institutional authority. Leads with real BCP Millionaire's Village Campus photography (`public/images/bcp-mv-campus-hero.jpg`), clear typographic hierarchy, transparent campus vehicle rate matrix, and direct entry into the portal.
-- **Operate (`/dashboard`, `/admin`, Auth):** Calm, daylight-legible operational precision. High-contrast data tables, tabular numerals for ₱ fees and live timers, unmistakable bay status indicators, zero decorative noise.
+- **Operate (`/dashboard`, `/admin`, Auth):** Viewport-locked (`h-dvh overflow-hidden`) **Light Cool-Slate Sidebar (`#F1F4F8`)** App Shell with BCP Royal Navy (`#0B2A5B`) active states, automatic tablet icon-rail collapse (`768px–1180px`), mobile drawer (`< 768px`), compact `52px` utility topbar with `Ctrl+K` command search, split-pane Gate Desk (`>= 1024px`), scannable Code 128B barcodes & ISO 18004 QR codes, tabular numerals, and zero marketing chrome inside authenticated workspaces.
 
 ## Color Tokens (`src/index.css`)
 
