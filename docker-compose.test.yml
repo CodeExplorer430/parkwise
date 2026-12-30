@@ -1,0 +1,36 @@
+# Isolated ephemeral MariaDB 11.4 + Apache PHP 8.3 stack for automated integration tests.
+# Uses tmpfs for DB storage and dynamic host port allocation to avoid collisions with host services.
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: parkwise_bcp
+      MARIADB_USER: parkwise_test
+      MARIADB_PASSWORD: parkwise_test_pass
+      MARIADB_ROOT_PASSWORD: parkwise_test_root
+    tmpfs:
+      - /var/lib/mysql
+    volumes:
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+      start_period: 8s
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: parkwise_bcp
+      DB_USER: parkwise_test
+      DB_PASS: parkwise_test_pass
+    ports:
+      - "127.0.0.1::80"
