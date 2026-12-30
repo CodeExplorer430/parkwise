@@ -138,6 +138,40 @@ CREATE TABLE IF NOT EXISTS `parking_sessions` (
   CONSTRAINT `fk_sessions_attendant` FOREIGN KEY (`attendant_id`) REFERENCES `users`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `php_sessions` (
+  `id` VARCHAR(128) NOT NULL,
+  `data` MEDIUMTEXT NOT NULL,
+  `expires_at` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_php_sessions_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `auth_rate_limits` (
+  `rate_key` CHAR(64) NOT NULL,
+  `attempts` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `window_started_at` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`rate_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `bay_reservations` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `reservation_code` VARCHAR(32) NOT NULL,
+  `user_id` INT UNSIGNED NOT NULL,
+  `slot_id` INT UNSIGNED NOT NULL,
+  `vehicle_id` INT UNSIGNED NULL,
+  `plate_number` VARCHAR(24) NOT NULL,
+  `status` ENUM('active', 'fulfilled', 'cancelled', 'expired') NOT NULL DEFAULT 'active',
+  `expires_at` DATETIME NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_reservations_code` (`reservation_code`),
+  KEY `idx_reservations_status_exp` (`status`, `expires_at`),
+  KEY `idx_reservations_slot` (`slot_id`),
+  CONSTRAINT `fk_res_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_res_slot` FOREIGN KEY (`slot_id`) REFERENCES `parking_slots`(`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_res_vehicle` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ---------------------------------------------------------------------------
 -- Synthetic BCP Millionaire's Village Campus Seed Data (No Real PII)
 -- Demo Passwords:

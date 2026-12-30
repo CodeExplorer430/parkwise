@@ -103,15 +103,30 @@ try {
             jsonError('You cannot downgrade your own admin role.', 409, 'SELF_ROLE_LOCK');
         }
 
-        $stmt = $pdo->prepare(
-            'UPDATE users SET full_name = ?, role = ?, phone = ?, department_or_course = ?, address = ?, updated_at = ? WHERE id = ?'
-        );
-        $stmt->execute([$fullName, $role, $phone, $department, $address, nowTimestamp(), $id]);
+        $newPassword = (string) ($data['newPassword'] ?? '');
+        if ($newPassword !== '' && strlen($newPassword) < 8) {
+            jsonError('New password must be at least 8 characters.', 400, 'VALIDATION_ERROR');
+        }
+
+        if ($newPassword !== '') {
+            $stmt = $pdo->prepare(
+                'UPDATE users SET full_name = ?, role = ?, phone = ?, department_or_course = ?, address = ?, password_hash = ?, updated_at = ? WHERE id = ?'
+            );
+            $stmt->execute([
+                $fullName, $role, $phone, $department, $address,
+                password_hash($newPassword, PASSWORD_BCRYPT), nowTimestamp(), $id,
+            ]);
+        } else {
+            $stmt = $pdo->prepare(
+                'UPDATE users SET full_name = ?, role = ?, phone = ?, department_or_course = ?, address = ?, updated_at = ? WHERE id = ?'
+            );
+            $stmt->execute([$fullName, $role, $phone, $department, $address, nowTimestamp(), $id]);
+        }
         if ($stmt->rowCount() === 0) {
             jsonError('User account not found.', 404, 'NOT_FOUND');
         }
 
-        jsonResponse(['message' => 'User account updated.']);
+        jsonResponse(['message' => $newPassword !== '' ? 'User account & password updated.' : 'User account updated.']);
     }
 
     if ($method === 'DELETE') {
@@ -122,11 +137,32 @@ try {
         if ($id === (int) $admin['id']) {
             jsonError('You cannot delete your own active administrator account.', 409, 'SELF_DELETE_LOCK');
         }
-        $stmt = $pdo->prepare('DELETE FROM users WHERE id = ?');
-        $stmt->execute([$id]);
-        if ($stmt->rowCount() === 0) {
+
+        $targetStmt = $pdo->prepare('SELECT role FROM users WHERE id = ? LIMIT 1');
+        $targetStmt->execute([$id]);
+        $target = $targetStmt->fetch();
+        if (!$target) {
             jsonError('User account not found.', 404, 'NOT_FOUND');
         }
+        if ($target['role'] === 'admin') {
+            $adminCount = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
+            if ($adminCount <= 1) {
+                jsonError('Cannot delete the last remaining campus administrator.', 409, 'LAST_ADMIN_LOCK');
+            }
+        }
+
+        $parkedCheck = $pdo->prepare(
+            'SELECT COUNT(*) FROM parking_sessions ps
+             JOIN vehicles v ON v.id = ps.vehicle_id
+             WHERE v.user_id = ? AND ps.status = \'parked\''
+        );
+        $parkedCheck->execute([$id]);
+        if ((int) $parkedCheck->fetchColumn() > 0) {
+            jsonError('Cannot delete user while one of their vehicles is currently parked on campus.', 409, 'ACTIVE_SESSION_BLOCK');
+        }
+
+        $stmt = $pdo->prepare('DELETE FROM users WHERE id = ?');
+        $stmt->execute([$id]);
         jsonResponse(['message' => 'User account deleted.']);
     }
 

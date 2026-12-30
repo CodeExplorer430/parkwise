@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/bootstrap.php';
 require_once __DIR__ . '/../../lib/validators.php';
+require_once __DIR__ . '/../../lib/rate_limit.php';
 
 bootstrapApi(['POST', 'OPTIONS']);
 
@@ -20,6 +21,8 @@ if ($identifier === '' || $password === '') {
 
 try {
     $pdo = getDbConnection();
+    enforceRateLimit($pdo, 'login', $identifier, 5, 600);
+
     $stmt = $pdo->prepare(
         'SELECT id, full_name, username, email, password_hash, role, phone, department_or_course, address
          FROM users
@@ -30,9 +33,11 @@ try {
     $row = $stmt->fetch();
 
     if (!$row || !password_verify($password, (string) $row['password_hash'])) {
+        recordRateLimitFailure($pdo, 'login', $identifier, 600);
         jsonError('Invalid email/username or password.', 401, 'INVALID_CREDENTIALS');
     }
 
+    clearRateLimit($pdo, 'login', $identifier);
     session_regenerate_id(true);
     $user = formatUserPayload($row);
     $_SESSION['user'] = $user;

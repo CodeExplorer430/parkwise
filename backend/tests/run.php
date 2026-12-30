@@ -256,11 +256,63 @@ try {
         'Monthly analytics, per-zone occupancy & paymentBreakdown returned cleanly'
     );
 
-    // 7. Admin Add Bay + Logout
+    // 7. Admin Add Bay + 30-Min Bay Reservation -> Gate Auto-Fulfill -> Lost Ticket (+50) -> Rate Limit
     $newBay = httpRequest('POST', "{$baseUrl}/slots.php", json_encode([
         'slotCode' => 'M-99', 'zone' => 'motorcycle', 'parkingTypeId' => 'regular',
     ]), $cookieAdmin);
     check($newBay['status'] === 201, 'Admin creates new parking bay M-99 (201)');
+    $newBayId = (int) ($newBay['json']['id'] ?? 0);
+
+    // Driver reserves M-99 for 30 minutes
+    $resCreate = httpRequest('POST', "{$baseUrl}/reservations.php", json_encode([
+        'slotId' => $newBayId, 'plateNumber' => 'RES-2026', 'holdMinutes' => 30,
+    ]), $cookieCustomer);
+    check(
+        $resCreate['status'] === 201 && str_starts_with((string) ($resCreate['json']['reservation']['reservationCode'] ?? ''), 'RES-'),
+        'Driver creates 30-min bay pre-reservation on M-99 (201)'
+    );
+
+    // Attendant checks in reserved plate -> auto-claims M-99 and fulfills reservation
+    $resCheckIn = httpRequest('POST', "{$baseUrl}/sessions.php", json_encode([
+        'autoAssign' => true, 'plateNumber' => 'RES-2026', 'vehicleTypeId' => 'motorcycle',
+        'passCategory' => 'guest', 'driverName' => 'Reserved Student',
+    ]), $cookieAttendant);
+    check(
+        $resCheckIn['status'] === 201 && ($resCheckIn['json']['session']['slotCode'] ?? '') === 'M-99',
+        'Gate Time-In auto-claims reserved bay M-99 and fulfills reservation'
+    );
+
+    // Duplicate active plate check-in rejected (409)
+    $dupCheckIn = httpRequest('POST', "{$baseUrl}/sessions.php", json_encode([
+        'autoAssign' => true, 'plateNumber' => 'RES-2026', 'vehicleTypeId' => 'motorcycle',
+        'passCategory' => 'guest',
+    ]), $cookieAttendant);
+    check($dupCheckIn['status'] === 409, 'Duplicate active check-in for parked plate blocked (409)');
+
+    // Attendant Time-Out with lostTicket=true applies +50 penalty cleanly
+    $lostOut = httpRequest('PUT', "{$baseUrl}/sessions.php", json_encode([
+        'sessionId' => (int) ($resCheckIn['json']['session']['id'] ?? 0),
+        'paymentMethod' => 'cash',
+        'lostTicket' => true,
+    ]), $cookieAttendant);
+    check(
+        $lostOut['status'] === 200
+        && (float) ($lostOut['json']['session']['manualAdjustment'] ?? 0) === 50.0
+        && (float) ($lostOut['json']['session']['amountDue'] ?? 0) >= 50.0,
+        'Attendant Lost Ticket Time-Out adds ₱50 penalty and audit note cleanly'
+    );
+
+    // Rate limit check on brute-force bad login attempts (5 fails -> 6th returns 429)
+    $rateJar = $tmpDir . '/rate.cookie';
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        httpRequest('POST', "{$baseUrl}/auth/login.php", json_encode([
+            'identifier' => 'brute_target@bcp.edu.ph', 'password' => 'WrongPass!',
+        ]), $rateJar);
+    }
+    $rateLimited = httpRequest('POST', "{$baseUrl}/auth/login.php", json_encode([
+        'identifier' => 'brute_target@bcp.edu.ph', 'password' => 'WrongPass!',
+    ]), $rateJar);
+    check($rateLimited['status'] === 429, 'Login brute-force rate limit triggers HTTP 429 after 5 failed attempts');
 
     check(httpRequest('POST', "{$baseUrl}/auth/logout.php", null, $cookieAdmin)['status'] === 200, 'Admin logout succeeds');
     check(httpRequest('GET', "{$baseUrl}/customers.php", null, $cookieAdmin)['status'] === 401, 'Logged-out session denied (401)');

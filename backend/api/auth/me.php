@@ -89,6 +89,16 @@ if ($method === 'DELETE') {
             jsonError('Incorrect password confirmation.', 401, 'INVALID_CREDENTIALS');
         }
 
+        $parkedCheck = $pdo->prepare(
+            'SELECT COUNT(*) FROM parking_sessions ps
+             JOIN vehicles v ON v.id = ps.vehicle_id
+             WHERE v.user_id = ? AND ps.status = \'parked\''
+        );
+        $parkedCheck->execute([(int) $sessionUser['id']]);
+        if ((int) $parkedCheck->fetchColumn() > 0) {
+            jsonError('Cannot delete account while one of your vehicles is currently parked on campus.', 409, 'ACTIVE_SESSION_BLOCK');
+        }
+
         $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([(int) $sessionUser['id']]);
         $_SESSION = [];
         session_destroy();

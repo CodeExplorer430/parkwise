@@ -25,6 +25,14 @@ services:
         value: "true"
       - key: DB_SSL_CA
         value: /etc/ssl/certs/ca-certificates.crt
+      - key: APP_ENV
+        value: production
+      - key: APP_TIMEZONE
+        value: Asia/Manila
+      - key: DB_SESSIONS
+        value: "true"
+      - key: PARKWISE_HIDE_LOCAL_RESET_CODE
+        value: "true"
       - key: PARKWISE_COOKIE_SECURE
         value: "true"
       - key: PARKWISE_CORS_ORIGIN

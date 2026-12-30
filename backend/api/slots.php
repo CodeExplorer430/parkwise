@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../lib/fee_calculator.php';
 require_once __DIR__ . '/../lib/validators.php';
+require_once __DIR__ . '/../lib/reservations_helper.php';
 
 bootstrapApi(['GET', 'POST', 'PUT', 'OPTIONS']);
 
@@ -14,6 +15,32 @@ try {
     $pdo = getDbConnection();
 
     if ($method === 'GET') {
+        expireStaleReservations($pdo);
+
+        $activeResMap = [];
+        try {
+            $resRows = $pdo->query(
+                'SELECT r.id, r.reservation_code, r.user_id, r.slot_id, r.plate_number, r.expires_at, u.full_name AS user_name
+                 FROM bay_reservations r
+                 JOIN users u ON u.id = r.user_id
+                 WHERE r.status = \'active\''
+            )->fetchAll();
+            foreach ($resRows as $rr) {
+                $expTs = strtotime((string) $rr['expires_at']);
+                $activeResMap[(int) $rr['slot_id']] = [
+                    'id' => (int) $rr['id'],
+                    'reservationCode' => (string) $rr['reservation_code'],
+                    'userId' => (int) $rr['user_id'],
+                    'userName' => (string) $rr['user_name'],
+                    'plateNumber' => (string) $rr['plate_number'],
+                    'expiresAt' => (string) $rr['expires_at'],
+                    'remainingMinutes' => $expTs !== false ? max(0, (int) ceil(($expTs - time()) / 60)) : 0,
+                ];
+            }
+        } catch (Throwable $e) {
+            // Gracefully handle DBs without bay_reservations yet
+        }
+
         $zoneFilter = trim((string) ($_GET['zone'] ?? ''));
         $sql = 'SELECT s.id, s.slot_code, s.zone, s.parking_type_id, s.status, s.current_session_id,
                        pt.name AS parking_type_name, pt.multiplier,
@@ -79,6 +106,7 @@ try {
                 'multiplier' => (float) $row['multiplier'],
                 'status' => (string) $row['status'],
                 'activeSession' => $activeSession,
+                'activeReservation' => $activeResMap[(int) $row['id']] ?? null,
             ];
         }
 

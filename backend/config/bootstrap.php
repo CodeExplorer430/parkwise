@@ -2,6 +2,10 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/../lib/db_session_handler.php';
+
+// Enforce Philippine Standard Time (Asia/Manila) across all PHP timestamps, tickets, and daily rollovers
+date_default_timezone_set(getenv('APP_TIMEZONE') ?: 'Asia/Manila');
 
 /**
  * Validates whether an HTTP Origin belongs to a permitted local development runtime
@@ -74,8 +78,22 @@ function bootstrapApi(array $allowedMethods = ['GET', 'POST', 'PUT', 'DELETE', '
         $isHttps = $forceSecure
             || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+
+        // Use DB-backed sessions on cloud PaaS (Render/TiDB) so logins survive ephemeral container restarts
+        $dbSessionsEnv = strtolower((string) (getenv('DB_SESSIONS') ?: ''));
+        $useDbSessions = $dbSessionsEnv === 'true'
+            || ($dbSessionsEnv !== 'false' && $forceSecure);
+        if ($useDbSessions) {
+            try {
+                $sessionPdo = getDbConnection();
+                session_set_save_handler(new DbSessionHandler($sessionPdo, 86400), true);
+            } catch (Throwable $e) {
+                // Fall back to default PHP file sessions if DB unreachable (e.g. health check)
+            }
+        }
+
         session_set_cookie_params([
-            'lifetime' => 0,
+            'lifetime' => $useDbSessions ? 86400 : 0,
             'path' => '/',
             'secure' => $isHttps,
             'httponly' => true,

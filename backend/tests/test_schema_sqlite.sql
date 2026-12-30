@@ -99,6 +99,30 @@ CREATE TABLE parking_sessions (
   notes TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE php_sessions (
+  id TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE auth_rate_limits (
+  rate_key TEXT PRIMARY KEY,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  window_started_at INTEGER NOT NULL
+);
+
+CREATE TABLE bay_reservations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  reservation_code TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  slot_id INTEGER NOT NULL REFERENCES parking_slots(id) ON DELETE RESTRICT,
+  vehicle_id INTEGER NULL REFERENCES vehicles(id) ON DELETE SET NULL,
+  plate_number TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'fulfilled', 'cancelled', 'expired')),
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 INSERT INTO users (id, full_name, username, email, password_hash, role, phone, department_or_course, address) VALUES
   (1, 'Engr. Roberto Mendoza', 'admin', 'admin@bcp.edu.ph',
    '$2y$12$86ni5ncS8c6SthKmjtxpuOJgi6AQ/zpZEUU3uEqaABb2a3GbQwmBS', 'admin',

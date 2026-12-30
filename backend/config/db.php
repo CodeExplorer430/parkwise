@@ -158,5 +158,11 @@ function getDbConnection(): PDO
     $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $dbname);
     $pdo = new PDO($dsn, $username, $password, $options);
 
+    // Align MySQL/MariaDB/TiDB session timezone with Philippine Standard Time (Asia/Manila +08:00)
+    $tzOffset = resolveDbSetting(['APP_DB_TZ_OFFSET'], $localConfig, 'tz_offset', '+08:00');
+    if (preg_match('/^[+-]\d{2}:\d{2}$/', $tzOffset) === 1) {
+        $pdo->exec("SET time_zone = '{$tzOffset}'");
+    }
+
     return $pdo;
 }

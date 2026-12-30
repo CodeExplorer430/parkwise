@@ -4,6 +4,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../lib/fee_calculator.php';
 require_once __DIR__ . '/../lib/validators.php';
+require_once __DIR__ . '/../lib/reservations_helper.php';
+require_once __DIR__ . '/../lib/session_helpers.php';
 
 bootstrapApi(['GET', 'POST', 'PUT', 'OPTIONS']);
 
@@ -11,83 +13,6 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $user = requireAuth();
 $isStaff = in_array($user['role'], ['admin', 'attendant'], true);
 $isAdmin = $user['role'] === 'admin';
-
-function preferredZonesForVehicle(string $vehicleTypeId, string $passCategory): array
-{
-    if ($passCategory === 'vip') {
-        return ['vip', 'car_suv'];
-    }
-    return match ($vehicleTypeId) {
-        'bicycle_ebike' => ['bicycle_ebike'],
-        'motorcycle' => ['motorcycle'],
-        'tricycle_etrike' => ['tricycle_etrike', 'pwd'],
-        'van_service' => ['van_service', 'car_suv'],
-        default => ['car_suv', 'pwd'],
-    };
-}
-
-function formatSessionRow(array $row): array
-{
-    $isParked = $row['status'] === 'parked';
-    $durationMinutes = $isParked
-        ? calculateDurationMinutes((string) $row['entry_time'])
-        : (int) ($row['duration_minutes'] ?? 0);
-    $graceMinutes = (int) ($row['grace_minutes'] ?? 0);
-    $overstayThreshold = (int) ($row['overstay_threshold_minutes'] ?? 240);
-
-    $amountDue = $isParked
-        ? computeParkingFee(
-            $durationMinutes,
-            (string) $row['pass_category'],
-            (float) $row['base_rate'],
-            (float) $row['hourly_rate'],
-            (float) $row['max_daily'],
-            (int) $row['sticker_discount_pct'],
-            (float) $row['multiplier'],
-            $graceMinutes
-        )
-        : (float) $row['amount_due'];
-
-    return [
-        'id' => (int) $row['id'],
-        'referenceNumber' => (string) $row['reference_number'],
-        'receiptNumber' => $row['receipt_number'] !== null ? (string) $row['receipt_number'] : null,
-        'slotId' => (int) $row['slot_id'],
-        'slotCode' => (string) $row['slot_code'],
-        'zone' => (string) $row['zone'],
-        'vehicleId' => $row['vehicle_id'] !== null ? (int) $row['vehicle_id'] : null,
-        'plateNumber' => (string) $row['plate_number'],
-        'vehicleTypeId' => (string) $row['vehicle_type_id'],
-        'vehicleTypeName' => (string) $row['vehicle_type_name'],
-        'passCategory' => (string) $row['pass_category'],
-        'stickerNumber' => $row['sticker_number'] !== null ? (string) $row['sticker_number'] : null,
-        'vipName' => $row['vip_name'] !== null ? (string) $row['vip_name'] : null,
-        'driverName' => (string) ($row['driver_name'] ?? ''),
-        'entryTime' => (string) $row['entry_time'],
-        'exitTime' => $row['exit_time'] !== null ? (string) $row['exit_time'] : null,
-        'durationMinutes' => $durationMinutes,
-        'graceMinutes' => $graceMinutes,
-        'isOverstay' => $isParked && $durationMinutes > $overstayThreshold,
-        'amountDue' => $amountDue,
-        'manualAdjustment' => (float) ($row['manual_adjustment'] ?? 0.0),
-        'adjustmentReason' => (string) ($row['adjustment_reason'] ?? ''),
-        'paymentMethod' => (string) ($row['payment_method'] ?? 'cash'),
-        'paymentStatus' => (string) $row['payment_status'],
-        'status' => (string) $row['status'],
-        'notes' => (string) ($row['notes'] ?? ''),
-    ];
-}
-
-function sessionSelectBase(): string
-{
-    return 'SELECT ps.*, s.slot_code, s.zone, pt.multiplier,
-                   vt.name AS vehicle_type_name, vt.base_rate, vt.hourly_rate, vt.max_daily,
-                   vt.sticker_discount_pct, vt.grace_minutes, vt.overstay_threshold_minutes
-            FROM parking_sessions ps
-            JOIN parking_slots s ON s.id = ps.slot_id
-            JOIN parking_types pt ON pt.id = s.parking_type_id
-            JOIN vehicle_types vt ON vt.id = ps.vehicle_type_id';
-}
 
 try {
     $pdo = getDbConnection();
@@ -188,6 +113,27 @@ try {
 
         $pdo->beginTransaction();
         try {
+            expireStaleReservations($pdo);
+
+            // Check if this plate holds an active 30-min bay reservation and auto-claim that reserved bay
+            $matchedResId = null;
+            try {
+                $resStmt = $pdo->prepare(
+                    "SELECT id, slot_id FROM bay_reservations WHERE UPPER(plate_number) = UPPER(?) AND status = 'active' ORDER BY id DESC LIMIT 1{$forUpdate}"
+                );
+                $resStmt->execute([$plate]);
+                $resRow = $resStmt->fetch();
+                if ($resRow) {
+                    $matchedResId = (int) $resRow['id'];
+                    if ($autoAssign || $slotId <= 0) {
+                        $slotId = (int) $resRow['slot_id'];
+                        $autoAssign = false;
+                    }
+                }
+            } catch (Throwable $e) {
+                // Ignore if bay_reservations table not migrated
+            }
+
             if ($autoAssign) {
                 $zones = preferredZonesForVehicle($vehicleTypeId, $passCategory);
                 $placeholders = implode(',', array_fill(0, count($zones), '?'));
@@ -213,7 +159,8 @@ try {
                     $pdo->rollBack();
                     jsonError('Selected parking bay does not exist.', 404, 'SLOT_NOT_FOUND');
                 }
-                if ($slot['status'] !== 'available' || $slot['current_session_id'] !== null) {
+                $allowedReservedClaim = ($matchedResId !== null && $slot['status'] === 'reserved');
+                if (($slot['status'] !== 'available' && !$allowedReservedClaim) || $slot['current_session_id'] !== null) {
                     $pdo->rollBack();
                     jsonError('Selected parking bay is no longer available.', 409, 'SLOT_UNAVAILABLE');
                 }
@@ -255,6 +202,10 @@ try {
 
             $pdo->prepare('UPDATE parking_slots SET status = \'occupied\', current_session_id = ?, updated_at = ? WHERE id = ?')
                 ->execute([$sessionId, $entryTime, $slotId]);
+            if ($matchedResId !== null) {
+                $pdo->prepare('UPDATE bay_reservations SET status = \'fulfilled\' WHERE id = ?')
+                    ->execute([$matchedResId]);
+            }
 
             $pdo->commit();
 
@@ -280,6 +231,7 @@ try {
         $slotId = (int) ($data['slotId'] ?? 0);
         $lookup = trim((string) ($data['lookup'] ?? $data['referenceNumber'] ?? $data['stickerNumber'] ?? $data['plateNumber'] ?? $data['vipName'] ?? ''));
         $paymentMethod = (string) ($data['paymentMethod'] ?? 'cash');
+        $lostTicket = (bool) ($data['lostTicket'] ?? false);
         $manualAdjustment = isset($data['manualAdjustment']) ? (float) $data['manualAdjustment'] : 0.0;
         $adjustmentReason = optionalString($data, 'adjustmentReason', 255);
 
@@ -294,6 +246,11 @@ try {
                 jsonError('An audit reason is required for manual fee adjustments.', 400, 'VALIDATION_ERROR', ['field' => 'adjustmentReason']);
             }
         }
+        if ($lostTicket) {
+            $manualAdjustment = round($manualAdjustment + 50.0, 2);
+            $lostNote = 'Lost entry claim stub penalty (+₱50)';
+            $adjustmentReason = $adjustmentReason !== '' ? "{$adjustmentReason}; {$lostNote}" : $lostNote;
+        }
 
         if ($sessionId <= 0 && $slotId <= 0 && $lookup === '') {
             jsonError('Provide sessionId, slotId, or a reference/sticker/plate/VIP lookup value.', 400, 'VALIDATION_ERROR');
@@ -302,16 +259,16 @@ try {
         $pdo->beginTransaction();
         try {
             if ($sessionId > 0) {
-                $find = $pdo->prepare(sessionSelectBase() . ' WHERE ps.id = ? LIMIT 1');
+                $find = $pdo->prepare(sessionSelectBase() . " WHERE ps.id = ? LIMIT 1{$forUpdate}");
                 $find->execute([$sessionId]);
             } elseif ($slotId > 0) {
-                $find = $pdo->prepare(sessionSelectBase() . ' WHERE ps.slot_id = ? AND ps.status = \'parked\' ORDER BY ps.id DESC LIMIT 1');
+                $find = $pdo->prepare(sessionSelectBase() . " WHERE ps.slot_id = ? AND ps.status = 'parked' ORDER BY ps.id DESC LIMIT 1{$forUpdate}");
                 $find->execute([$slotId]);
             } else {
                 $find = $pdo->prepare(
                     sessionSelectBase() .
-                    ' WHERE ps.status = \'parked\' AND (UPPER(ps.reference_number) = UPPER(?) OR UPPER(ps.plate_number) = UPPER(?) OR UPPER(COALESCE(ps.sticker_number, \'\')) = UPPER(?) OR LOWER(COALESCE(ps.vip_name, \'\')) LIKE LOWER(?))
-                      ORDER BY ps.id DESC LIMIT 1'
+                    " WHERE ps.status = 'parked' AND (UPPER(ps.reference_number) = UPPER(?) OR UPPER(ps.plate_number) = UPPER(?) OR UPPER(COALESCE(ps.sticker_number, '')) = UPPER(?) OR LOWER(COALESCE(ps.vip_name, '')) LIKE LOWER(?))
+                      ORDER BY ps.id DESC LIMIT 1{$forUpdate}"
                 );
                 $find->execute([$lookup, normalizePlateNumber($lookup), $lookup, '%' . $lookup . '%']);
             }

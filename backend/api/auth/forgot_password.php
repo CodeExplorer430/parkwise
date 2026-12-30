@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/bootstrap.php';
 require_once __DIR__ . '/../../lib/validators.php';
+require_once __DIR__ . '/../../lib/rate_limit.php';
 
 bootstrapApi(['POST', 'OPTIONS']);
 
@@ -18,6 +19,9 @@ if (!isValidEmail($email)) {
 
 try {
     $pdo = getDbConnection();
+    enforceRateLimit($pdo, 'forgot_password', $email, 5, 600);
+    recordRateLimitFailure($pdo, 'forgot_password', $email, 600);
+
     $stmt = $pdo->prepare('SELECT id, email FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1');
     $stmt->execute([$email]);
     $user = $stmt->fetch();
@@ -41,13 +45,19 @@ try {
     );
     $ins->execute([(int) $user['id'], $tokenHash, $expiresAt]);
 
-    // Local/XAMPP/Docker campus mode has no SMTP relay; surface the short-lived recovery code cleanly
-    // unless explicitly disabled via PARKWISE_HIDE_LOCAL_RESET_CODE=true.
+    // Local XAMPP/Docker campus mode has no SMTP relay; surface short-lived code ONLY on local non-production hosts.
+    // Automatically redacted in production / HTTPS cloud deployments (Render, Vercel) to prevent account takeover.
+    $hideCode = strtolower((string) (getenv('PARKWISE_HIDE_LOCAL_RESET_CODE') ?: '')) === 'true'
+        || strtolower((string) (getenv('APP_ENV') ?: '')) === 'production'
+        || strtolower((string) (getenv('PARKWISE_COOKIE_SECURE') ?: '')) === 'true';
+
     $payload = [
-        'message' => 'Password reset code generated (valid for 15 minutes).',
+        'message' => $hideCode
+            ? 'If an account matches that email, contact the BCP Campus Admin Office to issue your reset.'
+            : 'Password reset code generated (valid for 15 minutes).',
         'expiresAt' => $expiresAt,
     ];
-    if (getenv('PARKWISE_HIDE_LOCAL_RESET_CODE') !== 'true') {
+    if (!$hideCode) {
         $payload['localResetCode'] = $plainCode;
     }
 
