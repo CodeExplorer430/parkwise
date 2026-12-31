@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
-import react from "@vitejs/plugin-react-swc";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
 export default defineConfig(({ mode }) => {
@@ -17,22 +18,25 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    plugins: [react()],
+    plugins: [tailwindcss(), react()],
     build: {
-      rollupOptions: {
+      chunkSizeWarningLimit: 600,
+      rolldownOptions: {
         output: {
-          manualChunks: {
-            "react-vendor": ["react", "react-dom", "react-router-dom", "@tanstack/react-query"],
-            "charts-vendor": ["recharts"],
-            "scanner-vendor": ["qrcode", "jsqr", "cmdk"],
-            "ui-vendor": ["lucide-react", "@radix-ui/react-dialog", "@radix-ui/react-select", "@radix-ui/react-toast"],
+          codeSplitting: {
+            groups: [
+              { name: "charts-vendor", test: /node_modules\/(recharts|d3-)/ },
+              { name: "scanner-vendor", test: /node_modules\/(qrcode|jsqr|cmdk)/ },
+              { name: "ui-vendor", test: /node_modules\/(@radix-ui|lucide-react)/ },
+              { name: "react-vendor", test: /node_modules\/(react|react-dom|react-router|@tanstack\/react-query)/ },
+            ],
           },
         },
       },
     },
     resolve: {
       alias: {
-        "@": path.resolve(__dirname, "./src"),
+        "@": path.resolve(import.meta.dirname, "./src"),
       },
     },
   };
