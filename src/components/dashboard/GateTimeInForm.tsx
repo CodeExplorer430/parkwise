@@ -10,7 +10,7 @@ import { TicketModal } from "@/components/dashboard/TicketModal";
 import { WatchlistAlertStrip } from "@/components/dashboard/WatchlistAlertStrip";
 import { useToast } from "@/hooks/use-toast";
 import { useAccessibility } from "@/lib/accessibility";
-import { ApiError, sessionsApi, slotsApi, typesApi, vehiclesApi } from "@/lib/api";
+import { ApiError, sessionsApi, slotsApi, typesApi, vehiclesApi, zonesApi } from "@/lib/api";
 import { enqueueGateTimeIn } from "@/lib/offlineQueue";
 import {
   formatPeso,
@@ -51,6 +51,7 @@ export const GateTimeInForm = ({ onSuccess, scannedPass }: GateTimeInFormProps) 
   const [ticketOpen, setTicketOpen] = useState<ParkingSession | null>(null);
 
   const { data: slotsData } = useQuery({ queryKey: ["slots"], queryFn: () => slotsApi.list() });
+  const { data: zonesData } = useQuery({ queryKey: ["zones"], queryFn: () => zonesApi.list() });
   const { data: typesData } = useQuery({ queryKey: ["types"], queryFn: () => typesApi.list() });
   const { data: vehiclesData } = useQuery({ queryKey: ["vehicles"], queryFn: () => vehiclesApi.list() });
 
@@ -101,11 +102,11 @@ export const GateTimeInForm = ({ onSuccess, scannedPass }: GateTimeInFormProps) 
 
   const compatibleAvailableSlots = useMemo(() => {
     const all = slotsData?.slots ?? [];
-    const preferredZones = getCompatibleZones(vehicleTypeId, passCategory);
+    const preferredZones = getCompatibleZones(vehicleTypeId, passCategory, zonesData?.zones);
     const available = all.filter((slot) => slot.status === "available");
     const preferred = available.filter((slot) => preferredZones.includes(slot.zone));
     return preferred.length > 0 ? preferred : available;
-  }, [slotsData, vehicleTypeId, passCategory]);
+  }, [slotsData, zonesData, vehicleTypeId, passCategory]);
 
   const handleTimeIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -297,7 +298,7 @@ export const GateTimeInForm = ({ onSuccess, scannedPass }: GateTimeInFormProps) 
                 <SelectContent>
                   {compatibleAvailableSlots.map((slot) => (
                     <SelectItem key={slot.id} value={String(slot.id)}>
-                      {slot.slotCode} — {getZoneLabel(slot.zone)} ({slot.parkingTypeName})
+                      {slot.slotCode} — {getZoneLabel(slot.zone, slot.zoneName)} ({slot.parkingTypeName})
                     </SelectItem>
                   ))}
                 </SelectContent>

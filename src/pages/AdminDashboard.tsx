@@ -43,15 +43,15 @@ const ADMIN_VIEWS: Record<string, { title: string; subtitle: string }> = {
   },
   slots: {
     title: "Live Campus Bays",
-    subtitle: "30-bay interactive map, status overrides & bay inventory administration",
+    subtitle: "Dynamic bay inventory, bulk row generator, status overrides & zone administration",
   },
   vehicles: {
     title: "Campus Vehicle Registry",
     subtitle: "All registered student, faculty & VIP vehicles with scannable digital passes",
   },
   types: {
-    title: "Vehicle & Bay Types CRUD",
-    subtitle: "Configure allowed BCP vehicle classes, drop-off grace minutes & bay multipliers",
+    title: "Zones, Types & Campus Settings",
+    subtitle: "Configure dynamic parking zones, allowed vehicle classes, bay multipliers & operational policies",
   },
   customers: {
     title: "Users & Staff Directory",

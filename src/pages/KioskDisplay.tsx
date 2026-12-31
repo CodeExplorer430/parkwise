@@ -43,6 +43,7 @@ const KioskDisplay = () => {
   };
 
   const totals = data?.totals;
+  const lowThreshold = data?.kioskLowThreshold ?? 5;
 
   return (
     <div className="min-h-dvh bg-[#0B2A5B] text-white flex flex-col">
@@ -55,7 +56,7 @@ const KioskDisplay = () => {
           />
           <div>
             <div className="text-xs uppercase tracking-widest text-[#F5C542] font-semibold">
-              Bestlink College of the Philippines — Millionaire&apos;s Village Campus
+              {data?.campus || "Bestlink College of the Philippines — Millionaire's Village Campus"}
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
               ParkWise Live Main Gate Occupancy Board
@@ -99,7 +100,7 @@ const KioskDisplay = () => {
               <div className="font-data text-5xl font-extrabold mt-1">
                 {totals?.available ?? "—"}
               </div>
-              <div className="text-xs text-white/75 mt-1">of {totals?.total ?? 30} campus bays</div>
+              <div className="text-xs text-white/75 mt-1">of {totals?.total ?? "—"} campus bays</div>
             </CardContent>
           </Card>
           <Card className="bg-white/10 border-white/20 text-white">
@@ -128,14 +129,14 @@ const KioskDisplay = () => {
                   className={`text-lg px-4 py-1 font-bold ${
                     (totals?.available ?? 0) === 0
                       ? "bg-red-700 text-white"
-                      : (totals?.available ?? 0) <= 5
+                      : (totals?.available ?? 0) <= lowThreshold
                         ? "bg-amber-400 text-slate-950"
                         : "bg-emerald-400 text-slate-950"
                   }`}
                 >
                   {(totals?.available ?? 0) === 0
                     ? "LOT FULL"
-                    : (totals?.available ?? 0) <= 5
+                    : (totals?.available ?? 0) <= lowThreshold
                       ? "LIMITED SPACES"
                       : "OPEN FOR ENTRY"}
                 </Badge>
@@ -159,7 +160,7 @@ const KioskDisplay = () => {
                 <CardContent className="p-5 flex items-center justify-between gap-4">
                   <div className="space-y-1 min-w-0">
                     <div className="text-sm font-bold text-[#0B2A5B] truncate">
-                      {getZoneLabel(z.zone)}
+                      {getZoneLabel(z.zone, z.zoneName)}
                     </div>
                     <div className="text-xs text-slate-600">
                       {z.occupied} parked • {z.reserved} reserved • {z.total} total
@@ -180,7 +181,9 @@ const KioskDisplay = () => {
       </main>
 
       <footer className="px-5 sm:px-8 py-3 border-t border-white/15 flex items-center justify-between text-xs text-white/75">
-        <span>Lot 762, Topaz &amp; Sapphire St., Millionaire&apos;s Village, Novaliches, QC</span>
+        <span>
+          {data?.campusAddress || "Lot 762, Topaz & Sapphire St., Millionaire's Village, Novaliches, QC"}
+        </span>
         <Link to="/" className="inline-flex items-center gap-1.5 text-white hover:underline">
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Back to ParkWise Portal

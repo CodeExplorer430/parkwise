@@ -56,3 +56,14 @@ test("getManilaDateIso returns Asia/Manila calendar date across UTC midnight bou
   assert.equal(getManilaDateIso(new Date("2026-12-30T16:30:00Z")), "2026-12-31");
   assert.equal(getManilaDateIso(new Date("2026-12-30T15:59:00Z")), "2026-12-30");
 });
+
+test("getCompatibleZones and getZoneLabel honor dynamic admin-configured zones", () => {
+  assert.equal(getZoneLabel("ev_annex", "North EV Annex"), "North EV Annex");
+  assert.equal(getZoneLabel("north_annex"), "North Annex");
+  const dynamicZones = [
+    { id: "ev_annex", name: "North EV Annex", description: "", colorHex: "#059669", allowedVehicleTypes: ["car_suv"], vipOnly: false, sortOrder: 10 },
+    { id: "vip_exec", name: "Executive VIP", description: "", colorHex: "#A16207", allowedVehicleTypes: ["car_suv"], vipOnly: true, sortOrder: 20 },
+  ];
+  assert.deepEqual(getCompatibleZones("car_suv", "guest", dynamicZones), ["ev_annex"]);
+  assert.deepEqual(getCompatibleZones("car_suv", "vip", dynamicZones), ["vip_exec", "ev_annex"]);
+});

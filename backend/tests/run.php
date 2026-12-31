@@ -314,9 +314,12 @@ try {
     ]), $rateJar);
     check($rateLimited['status'] === 429, 'Login brute-force rate limit triggers HTTP 429 after 5 failed attempts');
 
-    // 8 & 9. Spec 006 + Spec 007 integration & business-logic regression guards
+    // 8, 9 & 10. Spec 006 + Spec 007 + Spec 009 integration & dynamic configurability guards
     require_once __DIR__ . '/suite_spec006_007.php';
     runSpec006And007Checks($baseUrl, $cookieAdmin, $cookieAttendant, $cookieCustomer, $newBayId, $slotsRes);
+
+    require_once __DIR__ . '/suite_spec009.php';
+    runSpec009Checks($baseUrl, $cookieAdmin, $cookieAttendant, $cookieCustomer, $cookieAnon);
 
     check(httpRequest('POST', "{$baseUrl}/auth/logout.php", null, $cookieAdmin)['status'] === 200, 'Admin logout succeeds');
     check(httpRequest('GET', "{$baseUrl}/customers.php", null, $cookieAdmin)['status'] === 401, 'Logged-out session denied (401)');

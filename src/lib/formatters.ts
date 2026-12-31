@@ -1,4 +1,4 @@
-import type { PassCategory, SlotZone } from "../types/parking";
+import type { ParkingZone, PassCategory, SlotZone } from "../types/parking";
 
 export function formatPeso(amount: number): string {
   const safe = Number.isFinite(amount) ? amount : 0;
@@ -46,7 +46,10 @@ export function getPassCategoryLabel(category: PassCategory): string {
   }
 }
 
-export function getZoneLabel(zone: SlotZone): string {
+export function getZoneLabel(zone: SlotZone, zoneName?: string): string {
+  if (zoneName && zoneName.trim() !== "") {
+    return zoneName;
+  }
   switch (zone) {
     case "bicycle_ebike":
       return "Bicycle / E-Bike";
@@ -63,7 +66,11 @@ export function getZoneLabel(zone: SlotZone): string {
     case "pwd":
       return "PWD Accessible";
     default:
-      return zone;
+      return zone
+        .split("_")
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
   }
 }
 
@@ -82,7 +89,35 @@ export function getWheelImage(vehicleTypeId: string): string {
   }
 }
 
-export function getCompatibleZones(vehicleTypeId: string, passCategory: PassCategory): SlotZone[] {
+export function getCompatibleZones(
+  vehicleTypeId: string,
+  passCategory: PassCategory,
+  dynamicZones?: ParkingZone[]
+): SlotZone[] {
+  if (dynamicZones && dynamicZones.length > 0) {
+    const vipMatches: SlotZone[] = [];
+    const primary: SlotZone[] = [];
+    const secondary: SlotZone[] = [];
+    for (const z of dynamicZones) {
+      const allowed = z.allowedVehicleTypes ?? [];
+      if (passCategory === "vip") {
+        if (z.vipOnly && (allowed.length === 0 || allowed.includes(vehicleTypeId))) {
+          vipMatches.push(z.id);
+        } else if (!z.vipOnly && allowed.includes(vehicleTypeId)) {
+          secondary.push(z.id);
+        }
+      } else if (!z.vipOnly && allowed.includes(vehicleTypeId)) {
+        if (z.id === vehicleTypeId) {
+          primary.push(z.id);
+        } else {
+          secondary.push(z.id);
+        }
+      }
+    }
+    const merged = Array.from(new Set([...vipMatches, ...primary, ...secondary]));
+    if (merged.length > 0) return merged;
+  }
+
   if (passCategory === "vip") {
     return ["vip", "car_suv"];
   }

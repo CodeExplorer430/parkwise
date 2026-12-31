@@ -6,6 +6,7 @@ require_once __DIR__ . '/../lib/fee_calculator.php';
 require_once __DIR__ . '/../lib/validators.php';
 require_once __DIR__ . '/../lib/reservations_helper.php';
 require_once __DIR__ . '/../lib/session_helpers.php';
+require_once __DIR__ . '/../lib/settings_helper.php';
 require_once __DIR__ . '/../lib/audit_helper.php';
 
 bootstrapApi(['GET', 'POST', 'PUT', 'OPTIONS']);
@@ -138,10 +139,10 @@ try {
             }
 
             if ($autoAssign) {
-                $zones = preferredZonesForVehicle($vehicleTypeId, $passCategory);
+                $zones = preferredZonesForVehicle($vehicleTypeId, $passCategory, $pdo);
                 $placeholders = implode(',', array_fill(0, count($zones), '?'));
                 $findSlot = $pdo->prepare(
-                    "SELECT id FROM parking_slots WHERE status = 'available' AND current_session_id IS NULL AND zone IN ({$placeholders}) ORDER BY id ASC LIMIT 1{$forUpdate}"
+                    "SELECT id FROM parking_slots WHERE status = 'available' AND current_session_id IS NULL AND zone IN ({$placeholders}) ORDER BY sort_order ASC, id ASC LIMIT 1{$forUpdate}"
                 );
                 $findSlot->execute($zones);
                 $picked = $findSlot->fetch();
@@ -241,9 +242,15 @@ try {
 
             $fetch = $pdo->prepare(sessionSelectBase() . ' WHERE ps.id = ? LIMIT 1');
             $fetch->execute([$sessionId]);
+            $sessionOut = formatSessionRow($fetch->fetch());
+            fireBarrierWebhook($pdo, 'gate.entry', [
+                'referenceNumber' => $sessionOut['referenceNumber'],
+                'plateNumber' => $sessionOut['plateNumber'],
+                'slotCode' => $sessionOut['slotCode'],
+            ]);
             jsonResponse([
                 'message' => 'Vehicle checked in successfully.',
-                'session' => formatSessionRow($fetch->fetch()),
+                'session' => $sessionOut,
                 'watchlistAlert' => $watchlistEntry,
             ], 201);
         } catch (Throwable $txErr) {
@@ -278,8 +285,10 @@ try {
             }
         }
         if ($lostTicket) {
-            $manualAdjustment = round($manualAdjustment + 50.0, 2);
-            $lostNote = 'Lost entry claim stub penalty (+₱50)';
+            $campusSettings = getCampusSettings($pdo);
+            $lostFee = (float) ($campusSettings['lostTicketFee'] ?? 50.0);
+            $manualAdjustment = round($manualAdjustment + $lostFee, 2);
+            $lostNote = sprintf('Lost entry claim stub penalty (+₱%.0f)', $lostFee);
             $adjustmentReason = $adjustmentReason !== '' ? "{$adjustmentReason}; {$lostNote}" : $lostNote;
         }
 
@@ -355,9 +364,16 @@ try {
 
             $completed = $pdo->prepare(sessionSelectBase() . ' WHERE ps.id = ? LIMIT 1');
             $completed->execute([(int) $row['id']]);
+            $completedOut = formatSessionRow($completed->fetch());
+            fireBarrierWebhook($pdo, 'gate.exit', [
+                'referenceNumber' => $completedOut['referenceNumber'],
+                'plateNumber' => $completedOut['plateNumber'],
+                'slotCode' => $completedOut['slotCode'],
+                'receiptNumber' => $completedOut['receiptNumber'],
+            ]);
             jsonResponse([
                 'message' => 'Vehicle timed out successfully.',
-                'session' => formatSessionRow($completed->fetch()),
+                'session' => $completedOut,
             ]);
         } catch (Throwable $txErr) {
             if ($pdo->inTransaction()) {

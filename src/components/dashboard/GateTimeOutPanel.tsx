@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +11,7 @@ import { TicketModal } from "@/components/dashboard/TicketModal";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { useAccessibility } from "@/lib/accessibility";
-import { ApiError, sessionsApi } from "@/lib/api";
+import { ApiError, sessionsApi, settingsApi } from "@/lib/api";
 import { formatDuration, formatPeso, getPassCategoryLabel } from "@/lib/formatters";
 import { playAlert, playCheckout } from "@/lib/sound";
 import type { ParkingSession, PaymentMethod } from "@/types/parking";
@@ -33,6 +34,9 @@ export const GateTimeOutPanel = ({
   const isAdmin = user?.role === "admin";
   const { toast } = useToast();
   const { announce } = useAccessibility();
+
+  const { data: settingsData } = useQuery({ queryKey: ["settings"], queryFn: () => settingsApi.get() });
+  const lostTicketFee = settingsData?.settings?.lostTicketFee ?? 50;
 
   const [lookupQuery, setLookupQuery] = useState("");
   const [lookupResults, setLookupResults] = useState<ParkingSession[]>([]);
@@ -191,10 +195,10 @@ export const GateTimeOutPanel = ({
       <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3.5 py-2.5">
         <div>
           <Label htmlFor="timeout-lost-ticket" className="text-xs font-semibold">
-            Lost Entry Claim Stub (+₱50.00 penalty)
+            Lost Entry Claim Stub (+{formatPeso(lostTicketFee)} penalty)
           </Label>
           <p className="text-[11px] text-muted-foreground">
-            Automatically adds ₱50 lost-ticket fee and audit note to the Official Receipt
+            Automatically adds {formatPeso(lostTicketFee)} lost-ticket fee and audit note to the Official Receipt
           </p>
         </div>
         <Switch id="timeout-lost-ticket" checked={lostTicket} onCheckedChange={setLostTicket} />
@@ -295,7 +299,7 @@ export const GateTimeOutPanel = ({
                     isAdmin && manualAdjustment.trim() !== "" && Number.isFinite(Number(manualAdjustment))
                       ? Number(manualAdjustment)
                       : 0;
-                  const lostDelta = lostTicket ? 50 : 0;
+                  const lostDelta = lostTicket ? lostTicketFee : 0;
                   const previewTotal = Math.max(0, session.amountDue + lostDelta + rawAdj);
                   const hasDelta = lostDelta !== 0 || rawAdj !== 0;
                   return (
@@ -308,7 +312,7 @@ export const GateTimeOutPanel = ({
                       </div>
                       {hasDelta && (
                         <div className="text-[10px] font-medium text-amber-700">
-                          {lostTicket ? "+₱50 lost stub" : ""}
+                          {lostTicket ? `+${formatPeso(lostTicketFee)} lost stub` : ""}
                           {lostTicket && rawAdj !== 0 ? " • " : ""}
                           {rawAdj !== 0 ? `${rawAdj > 0 ? "+" : ""}${formatPeso(rawAdj)}` : ""}
                         </div>

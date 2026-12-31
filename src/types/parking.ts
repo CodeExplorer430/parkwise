@@ -1,14 +1,34 @@
 export type UserRole = "admin" | "attendant" | "customer";
 export type PassCategory = "guest" | "sticker" | "vip";
 export type PaymentMethod = "cash" | "gcash" | "maya" | "exempt";
-export type SlotZone =
-  | "bicycle_ebike"
-  | "motorcycle"
-  | "tricycle_etrike"
-  | "car_suv"
-  | "van_service"
-  | "vip"
-  | "pwd";
+export type SlotZone = string;
+
+export interface ParkingZone {
+  id: string;
+  name: string;
+  description: string;
+  colorHex: string;
+  allowedVehicleTypes: string[];
+  vipOnly: boolean;
+  sortOrder: number;
+  totalBays?: number;
+  availableBays?: number;
+  occupiedBays?: number;
+}
+
+export interface CampusSettings {
+  campusName: string;
+  campusAddress: string;
+  defaultHoldMinutes: number;
+  lostTicketFee: number;
+  kioskLowThreshold: number;
+  barrierWebhookUrl?: string;
+  integrations?: {
+    mailerMode: "resend" | "php_mail" | "simulated";
+    paymentWebhookConfigured: boolean;
+    barrierWebhookConfigured: boolean;
+  };
+}
 export type SlotStatus = "available" | "occupied" | "reserved" | "maintenance";
 export type ReportPeriod = "daily" | "weekly" | "monthly";
 
@@ -121,9 +141,14 @@ export interface ParkingSlot {
   id: number;
   slotCode: string;
   zone: SlotZone;
+  zoneName?: string;
+  zoneVipOnly?: boolean;
   parkingTypeId: string;
   parkingTypeName: string;
   multiplier: number;
+  floorLevel?: string;
+  notes?: string;
+  sortOrder?: number;
   status: SlotStatus;
   activeSession: ActiveSlotSession | null;
   activeReservation?: ActiveBayReservation | null;
@@ -248,6 +273,8 @@ export interface AuditLogEntry {
 
 export interface PublicOccupancyPayload {
   campus: string;
+  campusAddress?: string;
+  kioskLowThreshold?: number;
   timestamp: string;
   timezone: string;
   totals: {
@@ -259,6 +286,9 @@ export interface PublicOccupancyPayload {
   };
   zones: Array<{
     zone: SlotZone;
+    zoneName?: string;
+    colorHex?: string;
+    vipOnly?: boolean;
     available: number;
     occupied: number;
     reserved: number;

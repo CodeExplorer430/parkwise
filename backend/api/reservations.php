@@ -5,6 +5,7 @@ require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../lib/validators.php';
 require_once __DIR__ . '/../lib/reservations_helper.php';
 require_once __DIR__ . '/../lib/session_helpers.php';
+require_once __DIR__ . '/../lib/settings_helper.php';
 require_once __DIR__ . '/../lib/audit_helper.php';
 
 bootstrapApi(['GET', 'POST', 'DELETE', 'OPTIONS']);
@@ -59,7 +60,9 @@ try {
         $slotId = (int) ($data['slotId'] ?? 0);
         $rawPlate = requiredString($data, 'plateNumber', 'Plate number', 3, 24);
         $plate = normalizePlateNumber($rawPlate);
-        $holdMinutes = max(10, min(60, (int) ($data['holdMinutes'] ?? 30)));
+        $settings = getCampusSettings($pdo);
+        $defaultHold = (int) ($settings['defaultHoldMinutes'] ?? 30);
+        $holdMinutes = max(10, min(120, (int) ($data['holdMinutes'] ?? $defaultHold)));
 
         if ($slotId <= 0 || !isValidPlateNumber($plate)) {
             jsonError('Valid slotId and plate number are required.', 400, 'VALIDATION_ERROR');
@@ -101,7 +104,9 @@ try {
                 $pdo->rollBack();
                 jsonError("Bay {$slot['slot_code']} is currently {$slot['status']}.", 409, 'SLOT_UNAVAILABLE');
             }
-            if ($slot['zone'] === 'vip' && !$isStaff) {
+            $slotZoneMeta = findZoneById($pdo, (string) $slot['zone']);
+            $isVipZone = $slotZoneMeta ? (bool) $slotZoneMeta['vipOnly'] : ($slot['zone'] === 'vip');
+            if ($isVipZone && !$isStaff) {
                 $pdo->rollBack();
                 jsonError('VIP bays can only be reserved by campus security staff.', 403, 'FORBIDDEN');
             }
@@ -120,11 +125,12 @@ try {
                     $pdo->rollBack();
                     jsonError('This plate number is registered to another campus account.', 403, 'FORBIDDEN');
                 }
-                $allowedZones = preferredZonesForVehicle((string) $veh['vehicle_type_id'], (string) $veh['pass_category']);
+                $allowedZones = preferredZonesForVehicle((string) $veh['vehicle_type_id'], (string) $veh['pass_category'], $pdo);
                 if (!in_array((string) $slot['zone'], $allowedZones, true)) {
                     $pdo->rollBack();
+                    $zLabel = $slotZoneMeta ? $slotZoneMeta['name'] : (string) $slot['zone'];
                     jsonError(
-                        "Bay {$slot['slot_code']} ({$slot['zone']}) is not compatible with vehicle {$plate}.",
+                        "Bay {$slot['slot_code']} ({$zLabel}) is not compatible with vehicle {$plate}.",
                         409,
                         'INCOMPATIBLE_BAY_ZONE'
                     );

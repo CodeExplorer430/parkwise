@@ -64,11 +64,31 @@ CREATE TABLE vehicles (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE parking_zones (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  color_hex TEXT NOT NULL DEFAULT '#0B2A5B',
+  allowed_vehicle_types TEXT NOT NULL DEFAULT 'car_suv',
+  vip_only INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 10,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE system_settings (
+  setting_key TEXT PRIMARY KEY,
+  setting_value TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE parking_slots (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   slot_code TEXT NOT NULL UNIQUE,
-  zone TEXT NOT NULL CHECK (zone IN ('bicycle_ebike', 'motorcycle', 'tricycle_etrike', 'car_suv', 'van_service', 'vip', 'pwd')),
+  zone TEXT NOT NULL REFERENCES parking_zones(id) ON DELETE RESTRICT,
   parking_type_id TEXT NOT NULL REFERENCES parking_types(id) ON DELETE RESTRICT,
+  floor_level TEXT NOT NULL DEFAULT 'Ground Lot',
+  notes TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 100,
   status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'occupied', 'reserved', 'maintenance')),
   current_session_id INTEGER NULL,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -168,6 +188,23 @@ INSERT INTO parking_types (id, name, multiplier, description, available_for) VAL
   ('sticker', 'BCP Sticker Bay', 1.0, 'Registered BCP sticker bay', 'bicycle_ebike,motorcycle,car_suv'),
   ('vip', 'VIP / Official Bay', 1.5, 'Reserved VIP bay', 'car_suv,van_service'),
   ('pwd', 'PWD Accessible Bay', 1.0, 'Accessible PWD bay', 'tricycle_etrike,car_suv');
+
+INSERT INTO parking_zones (id, name, description, color_hex, allowed_vehicle_types, vip_only, sort_order) VALUES
+  ('bicycle_ebike', 'Bicycle / E-Bike', 'Covered bike rack lane', '#0F766E', 'bicycle_ebike', 0, 10),
+  ('motorcycle', 'Motorcycle (2W)', 'Commuter motorcycle rows', '#0B2A5B', 'motorcycle', 0, 20),
+  ('tricycle_etrike', 'Tricycle / E-Trike', 'Drop-off 3-wheel bays', '#B45309', 'tricycle_etrike', 0, 30),
+  ('car_suv', 'Car / SUV (4W)', 'Main 4-wheel campus lot', '#1D4ED8', 'car_suv,van_service', 0, 40),
+  ('van_service', 'Service Van', 'Wide school service bays', '#4338CA', 'van_service', 0, 50),
+  ('vip', 'VIP Bay', 'Covered executive bays', '#A16207', 'car_suv,van_service', 1, 60),
+  ('pwd', 'PWD Accessible', 'Ramp-adjacent PWD bay', '#0369A1', 'car_suv,tricycle_etrike', 0, 70);
+
+INSERT INTO system_settings (setting_key, setting_value) VALUES
+  ('campus_name', 'Bestlink College of the Philippines — Millionaire''s Village Campus'),
+  ('campus_address', 'Lot 762, Topaz & Sapphire St., Millionaire''s Village, Novaliches, QC'),
+  ('default_hold_minutes', '30'),
+  ('lost_ticket_fee', '50'),
+  ('kiosk_low_threshold', '5'),
+  ('barrier_webhook_url', '');
 
 INSERT INTO parking_slots (slot_code, zone, parking_type_id, status) VALUES
   ('B-01', 'bicycle_ebike', 'sticker', 'available'),

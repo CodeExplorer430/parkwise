@@ -22,7 +22,7 @@ const VIEW_META: Record<string, { title: string; subtitle: string }> = {
   },
   slots: {
     title: "Live Campus Bays",
-    subtitle: "Real-time 30-bay lot inventory across BCP Millionaire's Village zones",
+    subtitle: "Real-time dynamic campus lot inventory across all active parking zones",
   },
   vehicles: {
     title: "Vehicle Registry & Digital Passes",

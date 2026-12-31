@@ -88,17 +88,40 @@ CREATE TABLE IF NOT EXISTS `vehicles` (
   CONSTRAINT `fk_vehicles_type` FOREIGN KEY (`vehicle_type_id`) REFERENCES `vehicle_types`(`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `parking_zones` (
+  `id` VARCHAR(32) NOT NULL,
+  `name` VARCHAR(80) NOT NULL,
+  `description` VARCHAR(255) NOT NULL DEFAULT '',
+  `color_hex` VARCHAR(16) NOT NULL DEFAULT '#0B2A5B',
+  `allowed_vehicle_types` VARCHAR(255) NOT NULL DEFAULT 'car_suv',
+  `vip_only` TINYINT(1) NOT NULL DEFAULT 0,
+  `sort_order` SMALLINT UNSIGNED NOT NULL DEFAULT 10,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `system_settings` (
+  `setting_key` VARCHAR(64) NOT NULL,
+  `setting_value` TEXT NOT NULL,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`setting_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `parking_slots` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `slot_code` VARCHAR(20) NOT NULL,
-  `zone` ENUM('bicycle_ebike', 'motorcycle', 'tricycle_etrike', 'car_suv', 'van_service', 'vip', 'pwd') NOT NULL,
+  `zone` VARCHAR(32) NOT NULL,
   `parking_type_id` VARCHAR(32) NOT NULL,
+  `floor_level` VARCHAR(40) NOT NULL DEFAULT 'Ground Lot',
+  `notes` VARCHAR(160) NOT NULL DEFAULT '',
+  `sort_order` SMALLINT UNSIGNED NOT NULL DEFAULT 100,
   `status` ENUM('available', 'occupied', 'reserved', 'maintenance') NOT NULL DEFAULT 'available',
   `current_session_id` INT UNSIGNED NULL,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_parking_slots_code` (`slot_code`),
   KEY `idx_parking_slots_zone_status` (`zone`, `status`),
+  CONSTRAINT `fk_slots_zone` FOREIGN KEY (`zone`) REFERENCES `parking_zones`(`id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_slots_parking_type` FOREIGN KEY (`parking_type_id`) REFERENCES `parking_types`(`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -261,6 +284,25 @@ VALUES
   ('sticker', 'BCP Sticker Bay', 1.00, 'Priority bay near academic buildings for BCP sticker holders', 'bicycle_ebike,motorcycle,car_suv'),
   ('vip', 'VIP / Official Bay', 1.50, 'Covered bay fronting Millionaire''s Village main entrance for executives & guests', 'car_suv,van_service'),
   ('pwd', 'PWD Accessible Bay', 1.00, 'Wide ramp-adjacent accessible bay near lobby', 'tricycle_etrike,car_suv');
+
+INSERT IGNORE INTO `parking_zones`
+  (`id`, `name`, `description`, `color_hex`, `allowed_vehicle_types`, `vip_only`, `sort_order`)
+VALUES
+  ('bicycle_ebike', 'Bicycle / E-Bike', 'Covered bike rack and 2-wheel e-bike lane near gate', '#0F766E', 'bicycle_ebike', 0, 10),
+  ('motorcycle', 'Motorcycle (2W)', 'Dedicated commuter motorcycle & scooter rows', '#0B2A5B', 'motorcycle', 0, 20),
+  ('tricycle_etrike', 'Tricycle / E-Trike', 'Drop-off and 3-wheel campus utility bay', '#B45309', 'tricycle_etrike', 0, 30),
+  ('car_suv', 'Car / SUV (4W)', 'Main 4-wheel sedan, crossover, and SUV bays', '#1D4ED8', 'car_suv,van_service', 0, 40),
+  ('van_service', 'Service Van', 'Wide shuttle & delivery van bays', '#4338CA', 'van_service', 0, 50),
+  ('vip', 'VIP Bay', 'Covered executive and official guest bays fronting Main Gate', '#A16207', 'car_suv,van_service', 1, 60),
+  ('pwd', 'PWD Accessible', 'Wide ramp-adjacent accessible bays near academic lobby', '#0369A1', 'car_suv,tricycle_etrike', 0, 70);
+
+INSERT IGNORE INTO `system_settings` (`setting_key`, `setting_value`) VALUES
+  ('campus_name', 'Bestlink College of the Philippines — Millionaire''s Village Campus'),
+  ('campus_address', 'Lot 762, cor. Topaz St. & Sapphire St., Millionaire''s Village, Brgy. San Agustin, Novaliches, QC'),
+  ('default_hold_minutes', '30'),
+  ('lost_ticket_fee', '50'),
+  ('kiosk_low_threshold', '5'),
+  ('barrier_webhook_url', '');
 
 -- 30 Realistic BCP Millionaire's Village Campus Bays
 INSERT IGNORE INTO `parking_slots` (`id`, `slot_code`, `zone`, `parking_type_id`, `status`) VALUES

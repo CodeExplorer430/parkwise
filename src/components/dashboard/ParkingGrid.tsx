@@ -6,7 +6,16 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
-import { ApiError, reservationsApi, sessionsApi, slotsApi, typesApi, vehiclesApi } from "@/lib/api";
+import {
+  ApiError,
+  reservationsApi,
+  sessionsApi,
+  settingsApi,
+  slotsApi,
+  typesApi,
+  vehiclesApi,
+  zonesApi,
+} from "@/lib/api";
 import { formatDuration, getZoneLabel } from "@/lib/formatters";
 import { playAlert, playCheckIn, playCheckout } from "@/lib/sound";
 import type { ParkingSession, ParkingSlot, PaymentMethod, SlotStatus, SlotZone } from "@/types/parking";
@@ -14,21 +23,6 @@ import { AlertTriangle, CheckCircle2, Clock, Lock, Wrench } from "lucide-react";
 import { AddBayDialog } from "./AddBayDialog";
 import { ReceiptModal } from "./ReceiptModal";
 import { SlotDetailDialog } from "./SlotDetailDialog";
-
-const ZONE_FILTERS: Array<{ value: "all" | SlotZone; label: string }> = [
-  { value: "all", label: "All Zones" },
-  { value: "bicycle_ebike", label: "Bicycle / E-Bike" },
-  { value: "motorcycle", label: "Motorcycle" },
-  { value: "tricycle_etrike", label: "Tricycle" },
-  { value: "car_suv", label: "Car / SUV" },
-  { value: "van_service", label: "Service Van" },
-  { value: "vip", label: "VIP" },
-  { value: "pwd", label: "PWD" },
-];
-
-const CREATE_ZONE_OPTIONS = ZONE_FILTERS.filter(
-  (item): item is { value: SlotZone; label: string } => item.value !== "all"
-);
 
 function statusIcon(status: SlotStatus, isOverstay = false) {
   if (isOverstay) return <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />;
@@ -57,6 +51,16 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const { data: zonesData } = useQuery({
+    queryKey: ["zones"],
+    queryFn: () => zonesApi.list(),
+  });
+
+  const { data: settingsData } = useQuery({
+    queryKey: ["settings"],
+    queryFn: () => settingsApi.get(),
+  });
+
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["slots", zoneFilter],
     queryFn: () => slotsApi.list(zoneFilter === "all" ? undefined : zoneFilter),
@@ -76,12 +80,17 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
     enabled: !isStaff,
   });
 
+  const zones = zonesData?.zones ?? [];
+  const defaultHoldMinutes = settingsData?.settings?.defaultHoldMinutes ?? 30;
+
   const invalidateAll = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["slots"] }),
+      queryClient.invalidateQueries({ queryKey: ["zones"] }),
       queryClient.invalidateQueries({ queryKey: ["sessions"] }),
       queryClient.invalidateQueries({ queryKey: ["analytics"] }),
       queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+      queryClient.invalidateQueries({ queryKey: ["public-occupancy"] }),
     ]);
   };
 
@@ -95,6 +104,43 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
       toast({
         title: "Update failed",
         description: error instanceof ApiError ? error.message : "Could not update bay status.",
+        variant: "destructive",
+      });
+    } finally {
+      setBusySlotId(null);
+    }
+  };
+
+  const handleSaveSlotConfig = async (
+    slot: ParkingSlot,
+    payload: { slotCode: string; zone: string; parkingTypeId: string; floorLevel: string; notes: string }
+  ) => {
+    setBusySlotId(slot.id);
+    try {
+      await slotsApi.update({ id: slot.id, ...payload });
+      await invalidateAll();
+      toast({ title: "Bay reconfigured", description: `Updated bay ${payload.slotCode}.` });
+    } catch (error) {
+      toast({
+        title: "Save failed",
+        description: error instanceof ApiError ? error.message : "Could not reconfigure bay.",
+        variant: "destructive",
+      });
+    } finally {
+      setBusySlotId(null);
+    }
+  };
+
+  const handleDeleteSlot = async (slot: ParkingSlot) => {
+    setBusySlotId(slot.id);
+    try {
+      await slotsApi.remove(slot.id);
+      await invalidateAll();
+      toast({ title: "Bay removed", description: `Bay ${slot.slotCode} deleted from inventory.` });
+    } catch (error) {
+      toast({
+        title: "Cannot delete bay",
+        description: error instanceof ApiError ? error.message : "Could not delete bay.",
         variant: "destructive",
       });
     } finally {
@@ -134,12 +180,16 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
     }
     setBusySlotId(slot.id);
     try {
-      const res = await reservationsApi.create({ slotId: slot.id, plateNumber: clean, holdMinutes: 30 });
+      const res = await reservationsApi.create({
+        slotId: slot.id,
+        plateNumber: clean,
+        holdMinutes: defaultHoldMinutes,
+      });
       await invalidateAll();
       setReservePlate("");
       playCheckIn();
       toast({
-        title: `Bay ${slot.slotCode} reserved (30m)`,
+        title: `Bay ${slot.slotCode} reserved (${defaultHoldMinutes}m)`,
         description: `Code ${res.reservation.reservationCode} — show plate ${clean} at Main Gate.`,
       });
     } catch (error) {
@@ -179,21 +229,28 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter bays by campus zone">
-          {ZONE_FILTERS.map((item) => (
+          <Button
+            size="sm"
+            variant={zoneFilter === "all" ? "default" : "outline"}
+            onClick={() => setZoneFilter("all")}
+          >
+            All Zones ({zones.reduce((acc, z) => acc + (z.totalBays ?? 0), 0) || slots.length})
+          </Button>
+          {zones.map((z) => (
             <Button
-              key={item.value}
+              key={z.id}
               size="sm"
-              variant={zoneFilter === item.value ? "default" : "outline"}
-              onClick={() => setZoneFilter(item.value)}
+              variant={zoneFilter === z.id ? "default" : "outline"}
+              onClick={() => setZoneFilter(z.id)}
             >
-              {item.label}
+              {z.name}
             </Button>
           ))}
         </div>
         <div className="flex items-center gap-2">
           {isAdmin && (
             <AddBayDialog
-              zoneOptions={CREATE_ZONE_OPTIONS}
+              zones={zones}
               parkingTypes={typesData?.parkingTypes ?? []}
               onCreated={invalidateAll}
             />
@@ -220,19 +277,20 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
 
       {!isLoading && !isError && slots.length === 0 && (
         <div className="p-8 text-center text-sm text-muted-foreground border border-dashed rounded-lg bg-card">
-          No parking bays configured in this zone.
+          No parking bays configured in this zone yet.
         </div>
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
         {slots.map((slot) => {
           const isOverstay = Boolean(slot.activeSession?.isOverstay);
+          const zLabel = getZoneLabel(slot.zone, slot.zoneName);
           return (
             <Dialog key={slot.id}>
               <DialogTrigger asChild>
                 <button
                   type="button"
-                  aria-label={`Bay ${slot.slotCode}, ${getZoneLabel(slot.zone)}, status ${slot.status}${
+                  aria-label={`Bay ${slot.slotCode}, ${zLabel}, status ${slot.status}${
                     slot.activeSession ? `, plate ${slot.activeSession.plateNumber}` : ""
                   }`}
                   className={cn(
@@ -245,11 +303,14 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
                   )}
                 >
                   <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground truncate">
-                    {getZoneLabel(slot.zone)}
+                    {zLabel}
                   </div>
                   <div className="text-lg font-data font-bold text-foreground mt-0.5">
                     {slot.slotCode}
                   </div>
+                  {slot.floorLevel && slot.floorLevel !== "Ground Lot" && (
+                    <div className="text-[10px] text-muted-foreground truncate">{slot.floorLevel}</div>
+                  )}
                   <div
                     className={cn(
                       "mt-1.5 inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full",
@@ -288,8 +349,12 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
               <SlotDetailDialog
                 slot={slot}
                 isStaff={isStaff}
+                isAdmin={isAdmin}
                 currentUserId={user?.id}
                 busy={busySlotId === slot.id}
+                defaultHoldMinutes={defaultHoldMinutes}
+                zones={zones}
+                parkingTypes={typesData?.parkingTypes ?? []}
                 reservePlate={reservePlate}
                 myVehicles={myVehiclesData?.vehicles ?? []}
                 quickPayMethod={quickPayMethod}
@@ -299,6 +364,8 @@ export const ParkingGrid = ({ isStaff = false }: { isStaff?: boolean }) => {
                 onCancelReservation={() => void handleCancelReservation(slot)}
                 onQuickTimeOut={() => void handleQuickTimeOut(slot)}
                 onStatusChange={(next) => void handleStatusChange(slot, next)}
+                onSaveConfig={(cfg) => handleSaveSlotConfig(slot, cfg)}
+                onDeleteSlot={() => handleDeleteSlot(slot)}
               />
             </Dialog>
           );

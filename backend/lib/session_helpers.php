@@ -1,11 +1,48 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/settings_helper.php';
+
 /**
- * Shared formatting and zone-routing helpers for parking_sessions endpoints.
+ * Shared formatting and DB-driven zone-routing helpers for parking_sessions & reservations endpoints.
  */
-function preferredZonesForVehicle(string $vehicleTypeId, string $passCategory): array
+function preferredZonesForVehicle(string $vehicleTypeId, string $passCategory, ?PDO $pdo = null): array
 {
+    if ($pdo !== null) {
+        $zones = getDynamicZones($pdo);
+        $vipMatches = [];
+        $primaryMatches = [];
+        $secondaryMatches = [];
+
+        foreach ($zones as $z) {
+            $allowed = $z['allowedVehicleTypes'] ?? [];
+            $isVipZone = (bool) ($z['vipOnly'] ?? false);
+            if ($passCategory === 'vip') {
+                if ($isVipZone && ($allowed === [] || in_array($vehicleTypeId, $allowed, true))) {
+                    $vipMatches[] = $z['id'];
+                } elseif (!$isVipZone && in_array($vehicleTypeId, $allowed, true)) {
+                    $secondaryMatches[] = $z['id'];
+                }
+            } else {
+                if ($isVipZone) {
+                    continue;
+                }
+                if (in_array($vehicleTypeId, $allowed, true)) {
+                    if ($z['id'] === $vehicleTypeId) {
+                        $primaryMatches[] = $z['id'];
+                    } else {
+                        $secondaryMatches[] = $z['id'];
+                    }
+                }
+            }
+        }
+
+        $ordered = array_values(array_unique(array_merge($vipMatches, $primaryMatches, $secondaryMatches)));
+        if ($ordered !== []) {
+            return $ordered;
+        }
+    }
+
     if ($passCategory === 'vip') {
         return ['vip', 'car_suv'];
     }

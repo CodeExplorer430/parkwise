@@ -8,12 +8,14 @@ import { useToast } from "@/hooks/use-toast";
 import { ApiError, typesApi } from "@/lib/api";
 import { formatPeso } from "@/lib/formatters";
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CampusSettingsCard } from "./CampusSettingsCard";
 import {
   TypeEditDialogs,
   type DeleteTargetState,
   type PtModalState,
   type VtModalState,
 } from "./TypeEditDialogs";
+import { ZonesManagerCard } from "./ZonesManagerCard";
 
 export const TypesManagement = () => {
   const { user } = useAuth();
@@ -112,7 +114,10 @@ export const TypesManagement = () => {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="space-y-6">
+      <ZonesManagerCard isAdmin={isAdmin} vehicleTypes={data.vehicleTypes} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <Card className="border border-border bg-card">
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <div>
@@ -267,6 +272,10 @@ export const TypesManagement = () => {
           ))}
         </CardContent>
       </Card>
+
+      </div>
+
+      {isAdmin && <CampusSettingsCard />}
 
       <TypeEditDialogs
         vtModal={vtModal}

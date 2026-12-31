@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../lib/reservations_helper.php';
+require_once __DIR__ . '/../lib/settings_helper.php';
 
 bootstrapApi(['GET', 'OPTIONS']);
 
@@ -14,6 +15,9 @@ try {
     $pdo = getDbConnection();
     expireStaleReservations($pdo);
 
+    $settings = getCampusSettings($pdo);
+    $dynamicZones = getDynamicZones($pdo);
+
     $rows = $pdo->query(
         'SELECT zone, status, COUNT(*) AS cnt
          FROM parking_slots
@@ -21,11 +25,13 @@ try {
          ORDER BY zone ASC'
     )->fetchAll();
 
-    $zoneOrder = ['motorcycle', 'car_suv', 'bicycle_ebike', 'tricycle_etrike', 'van_service', 'vip', 'pwd'];
     $zoneMap = [];
-    foreach ($zoneOrder as $z) {
-        $zoneMap[$z] = [
-            'zone' => $z,
+    foreach ($dynamicZones as $dz) {
+        $zoneMap[$dz['id']] = [
+            'zone' => $dz['id'],
+            'zoneName' => $dz['name'],
+            'colorHex' => $dz['colorHex'],
+            'vipOnly' => $dz['vipOnly'],
             'available' => 0,
             'occupied' => 0,
             'reserved' => 0,
@@ -40,7 +46,17 @@ try {
         $status = (string) $row['status'];
         $cnt = (int) $row['cnt'];
         if (!isset($zoneMap[$z])) {
-            $zoneMap[$z] = ['zone' => $z, 'available' => 0, 'occupied' => 0, 'reserved' => 0, 'maintenance' => 0, 'total' => 0];
+            $zoneMap[$z] = [
+                'zone' => $z,
+                'zoneName' => $z,
+                'colorHex' => '#0B2A5B',
+                'vipOnly' => false,
+                'available' => 0,
+                'occupied' => 0,
+                'reserved' => 0,
+                'maintenance' => 0,
+                'total' => 0,
+            ];
         }
         if (isset($zoneMap[$z][$status])) {
             $zoneMap[$z][$status] += $cnt;
@@ -51,7 +67,9 @@ try {
     }
 
     jsonResponse([
-        'campus' => "Bestlink College of the Philippines — Millionaire's Village Campus",
+        'campus' => $settings['campusName'],
+        'campusAddress' => $settings['campusAddress'],
+        'kioskLowThreshold' => $settings['kioskLowThreshold'],
         'timestamp' => nowTimestamp(),
         'timezone' => 'Asia/Manila (PHT)',
         'totals' => $totals,

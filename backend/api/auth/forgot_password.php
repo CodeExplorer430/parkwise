@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../config/bootstrap.php';
 require_once __DIR__ . '/../../lib/validators.php';
 require_once __DIR__ . '/../../lib/rate_limit.php';
+require_once __DIR__ . '/../../lib/mailer.php';
 
 bootstrapApi(['POST', 'OPTIONS']);
 
@@ -45,6 +46,12 @@ try {
     );
     $ins->execute([(int) $user['id'], $tokenHash, $expiresAt]);
 
+    $mailResult = sendTransactionalEmail(
+        (string) $user['email'],
+        'ParkWise (BCP) Password Recovery Code',
+        "Your 15-minute ParkWise recovery code is: {$plainCode}\nExpires: {$expiresAt} (Asia/Manila)\n"
+    );
+
     // Local XAMPP/Docker campus mode has no SMTP relay; surface short-lived code ONLY on local non-production hosts.
     // Automatically redacted in production / HTTPS cloud deployments (Render, Vercel) to prevent account takeover.
     $hideCode = strtolower((string) (getenv('PARKWISE_HIDE_LOCAL_RESET_CODE') ?: '')) === 'true'
@@ -52,12 +59,15 @@ try {
         || strtolower((string) (getenv('PARKWISE_COOKIE_SECURE') ?: '')) === 'true';
 
     $payload = [
-        'message' => $hideCode
-            ? 'If an account matches that email, contact the BCP Campus Admin Office to issue your reset.'
-            : 'Password reset code generated (valid for 15 minutes).',
+        'message' => $mailResult['sent']
+            ? 'Password reset code emailed to your registered address (valid for 15 minutes).'
+            : ($hideCode
+                ? 'If an account matches that email, contact the BCP Campus Admin Office to issue your reset.'
+                : 'Password reset code generated (valid for 15 minutes).'),
+        'deliveryMode' => $mailResult['mode'],
         'expiresAt' => $expiresAt,
     ];
-    if (!$hideCode) {
+    if (!$hideCode && !$mailResult['sent']) {
         $payload['localResetCode'] = $plainCode;
     }
 

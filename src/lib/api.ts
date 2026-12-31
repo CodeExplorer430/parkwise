@@ -3,12 +3,14 @@ import type {
   AuditLogEntry,
   AuthUser,
   BayReservation,
+  CampusSettings,
   CustomerSummary,
   FeeStructure,
   NotificationsPayload,
   ParkingSession,
   ParkingSlot,
   ParkingType,
+  ParkingZone,
   PassCategory,
   PaymentMethod,
   PublicOccupancyPayload,
@@ -22,55 +24,9 @@ import type {
   WatchlistSeverity,
 } from "@/types/parking";
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
+import { ApiError, apiFetch } from "./apiClient";
 
-export class ApiError extends Error {
-  status: number;
-  code: string;
-
-  constructor(message: string, status: number, code = "API_ERROR") {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
-  }
-}
-
-async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    credentials: "include",
-    headers: {
-      Accept: "application/json",
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers,
-    },
-    ...init,
-  });
-
-  const text = await response.text();
-  let parsed: Record<string, unknown> = {};
-  if (text.trim() !== "") {
-    try {
-      parsed = JSON.parse(text) as Record<string, unknown>;
-    } catch {
-      throw new ApiError(
-        `Unexpected response from backend (${response.status}). Ensure PHP API server is running.`,
-        response.status,
-        "INVALID_RESPONSE"
-      );
-    }
-  }
-
-  if (!response.ok) {
-    throw new ApiError(
-      String(parsed.error || `Request failed with status ${response.status}`),
-      response.status,
-      String(parsed.code || "API_ERROR")
-    );
-  }
-
-  return parsed as T;
-}
+export { ApiError };
 
 export const authApi = {
   me: () => apiFetch<{ user: AuthUser | null }>("/auth/me.php"),
@@ -215,15 +171,76 @@ export const vehiclesApi = {
 export const slotsApi = {
   list: (zone?: SlotZone) =>
     apiFetch<{ slots: ParkingSlot[] }>(zone ? `/slots.php?zone=${encodeURIComponent(zone)}` : "/slots.php"),
-  create: (payload: { slotCode: string; zone: SlotZone; parkingTypeId: string }) =>
+  create: (payload: {
+    slotCode: string;
+    zone: SlotZone;
+    parkingTypeId: string;
+    floorLevel?: string;
+    notes?: string;
+    sortOrder?: number;
+  }) =>
     apiFetch<{ message: string; id: number }>("/slots.php", {
       method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  bulkCreate: (payload: {
+    prefix: string;
+    startNumber: number;
+    count: number;
+    padWidth: number;
+    zone: SlotZone;
+    parkingTypeId: string;
+    floorLevel?: string;
+    notes?: string;
+  }) =>
+    apiFetch<{ message: string; createdCount: number; codes: string[]; ids: number[] }>("/slots.php", {
+      method: "POST",
+      body: JSON.stringify({ bulk: true, ...payload }),
+    }),
+  update: (payload: {
+    id: number;
+    slotCode?: string;
+    zone?: SlotZone;
+    parkingTypeId?: string;
+    floorLevel?: string;
+    notes?: string;
+    sortOrder?: number;
+    status?: Exclude<SlotStatus, "occupied">;
+  }) =>
+    apiFetch<{ message: string }>("/slots.php", {
+      method: "PUT",
       body: JSON.stringify(payload),
     }),
   updateStatus: (id: number, status: Exclude<SlotStatus, "occupied">) =>
     apiFetch<{ message: string }>("/slots.php", {
       method: "PUT",
       body: JSON.stringify({ id, status }),
+    }),
+  remove: (id: number) =>
+    apiFetch<{ message: string }>(`/slots.php?id=${encodeURIComponent(String(id))}`, {
+      method: "DELETE",
+    }),
+};
+
+export const zonesApi = {
+  list: () => apiFetch<{ zones: ParkingZone[] }>("/zones.php"),
+  save: (method: "POST" | "PUT", payload: ParkingZone) =>
+    apiFetch<{ message: string; id?: string }>("/zones.php", {
+      method,
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: string) =>
+    apiFetch<{ message: string }>(`/zones.php?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+};
+
+export const settingsApi = {
+  get: () => apiFetch<{ settings: CampusSettings }>("/settings.php"),
+  update: (payload: Omit<CampusSettings, "integrations">) =>
+    apiFetch<{ message: string; settings: CampusSettings }>("/settings.php", {
+      method: "PUT",
+      body: JSON.stringify(payload),
     }),
 };
 

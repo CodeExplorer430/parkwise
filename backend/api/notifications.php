@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../lib/fee_calculator.php';
 require_once __DIR__ . '/../lib/reservations_helper.php';
+require_once __DIR__ . '/../lib/settings_helper.php';
 
 bootstrapApi(['GET', 'OPTIONS']);
 
@@ -67,15 +68,10 @@ try {
                 $zoneOcc[$zone] = ($zoneOcc[$zone] ?? 0) + 1;
             }
         }
-        $zoneLabels = [
-            'bicycle_ebike' => 'Bicycle / E-Bike',
-            'motorcycle' => 'Motorcycle (2W)',
-            'tricycle_etrike' => 'Tricycle / E-Trike',
-            'car_suv' => 'Car / SUV (4W)',
-            'van_service' => 'Service Van',
-            'vip' => 'VIP Bay',
-            'pwd' => 'PWD Accessible',
-        ];
+        $zoneLabels = [];
+        foreach (getDynamicZones($pdo) as $dz) {
+            $zoneLabels[$dz['id']] = $dz['name'];
+        }
         foreach ($zoneTotals as $zone => $total) {
             $occ = $zoneOcc[$zone] ?? 0;
             $pct = $total > 0 ? ($occ / $total) * 100 : 0;
