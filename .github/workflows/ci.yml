@@ -37,3 +37,6 @@ jobs:
 
       - name: Run full Gate B1 verification suite
         run: npm run verify
+
+      - name: Run Playwright E2E browser suite
+        run: npm run test:e2e

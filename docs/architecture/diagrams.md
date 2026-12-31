@@ -1,6 +1,6 @@
 # ParkWise (BCP) — System Architecture & Technical Diagrams
 
-Authoritative visual reference for **ParkWise — Bestlink College of the Philippines (BCP) Millionaire's Village Campus**. All 7 Mermaid diagrams below render natively on GitHub and match the verified codebase (`Specs 001–008`).
+Authoritative visual reference for **ParkWise — Bestlink College of the Philippines (BCP) Millionaire's Village Campus**. All 7 Mermaid diagrams below render natively on GitHub and match the verified codebase (`Specs 001–009`).
 
 ---
 
@@ -15,16 +15,16 @@ flowchart TB
   end
 
   subgraph Edge["Edge & Static Frontend ($0 Vercel Hobby / Caddy)"]
-    V["Vercel Edge / Caddy<br/>React 18 + Vite 5 + Lazy Routes<br/>Security Headers + SW v5"]
+    V["Vercel Edge / Caddy<br/>React 18 + React Router 7 + Vite 8 + Tailwind CSS 4<br/>Security Headers + SW v5"]
   end
 
   subgraph API["Vanilla PHP 8.3+ REST API ($0 Render Free Docker / XAMPP / LAMP)"]
     B["bootstrap.php<br/>Asia/Manila PHT • RBAC • CORS • DB Sessions"]
-    EP["16 REST Endpoints<br/>auth/*, sessions, slots, reservations,<br/>vehicles, watchlist, analytics, audit_logs"]
+    EP["23 REST Endpoints<br/>auth/*, sessions, slots, zones, settings,<br/>reservations, vehicles, watchlist, analytics, webhook"]
   end
 
   subgraph Data["Relational Storage ($0 TiDB Cloud Serverless SG / MariaDB 11.4 / MySQL 8)"]
-    DB[("parkwise_bcp<br/>12 InnoDB Tables over TLS<br/>FOR UPDATE Row Locking")]
+    DB[("parkwise_bcp<br/>14 InnoDB Tables over TLS<br/>FOR UPDATE Row Locking")]
   end
 
   M -->|"HTTPS + First-Party Cookie"| V
@@ -37,7 +37,7 @@ flowchart TB
 
 ---
 
-## 2. Complete 12-Table Entity-Relationship Diagram (ERD)
+## 2. Complete 14-Table Entity-Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -49,11 +49,25 @@ erDiagram
   users ||--o{ audit_logs : performs
   vehicle_types ||--o{ vehicles : classifies
   vehicle_types ||--o{ parking_sessions : prices
+  parking_zones ||--o{ parking_slots : groups
   parking_types ||--o{ parking_slots : configures
   parking_slots ||--o{ parking_sessions : hosts
   parking_slots ||--o{ bay_reservations : reserves
   vehicles ||--o{ parking_sessions : links
   vehicles ||--o{ bay_reservations : links
+
+  parking_zones {
+    varchar id PK
+    varchar name
+    varchar allowed_vehicle_types
+    tinyint vip_only
+    smallint sort_order
+  }
+  system_settings {
+    varchar setting_key PK
+    text setting_value
+    timestamp updated_at
+  }
 
   users {
     int id PK

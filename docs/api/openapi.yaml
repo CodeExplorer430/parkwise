@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: ParkWise BCP Campus Parking REST API
-  version: 1.8.0
+  version: 1.9.0
   description: >
     Zero-dependency vanilla PHP 8.3+ PDO REST API for Bestlink College of the Philippines (BCP)
     — Millionaire's Village Campus. Uses first-party HttpOnly SameSite=Lax PHP session cookies
-    (PARKWISE_SESSID) persisted in MariaDB/TiDB (php_sessions) with Asia/Manila (PHT) time parity.
+    (PARKWISE_SESSID) persisted in MariaDB/TiDB (php_sessions) with Asia/Manila (PHT) time parity,
+    dynamic campus zones & operational settings, and optional HMAC-SHA256 payment webhook settlement.
 servers:
   - url: https://parkwise-bcp.vercel.app/api
     description: Production Vercel Same-Origin Proxy -> Render Free Singapore
@@ -283,3 +284,44 @@ paths:
       security: [{ sessionCookie: [] }]
       responses:
         "200": { description: Latest audit log entries }
+  /zones.php:
+    get:
+      summary: Public dynamic campus parking zones with allowed vehicle classes and live bay counts
+      responses:
+        "200": { description: Dynamic zones catalog }
+    post:
+      summary: Create custom campus parking zone (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "201": { description: Zone created }
+        "403": { description: Admin required }
+        "409": { description: Duplicate zone ID }
+    put:
+      summary: Update zone name, color, sort order, VIP-only flag, or allowed vehicle classes (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Zone updated }
+    delete:
+      summary: Delete empty parking zone (Admin only; blocks 409 if bays still exist)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Zone deleted }
+        "409": { description: Zone still contains parking bays }
+  /settings.php:
+    get:
+      summary: Dynamic campus operational settings (admin role receives optional webhook/mailer adapter status)
+      responses:
+        "200": { description: Campus operational settings }
+    put:
+      summary: Update campus name, address, reservation hold mins, lost-stub fee, kiosk threshold, or barrier webhook URL (Admin only)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Settings updated }
+        "403": { description: Admin required }
+  /payment_webhook.php:
+    post:
+      summary: Optional PayMongo-compatible HMAC-SHA256 webhook for automatic GCash/Maya checkout settlement
+      responses:
+        "200": { description: Session settled and bay released }
+        "401": { description: Invalid HMAC-SHA256 signature }
+        "503": { description: Webhook disabled (PAYMONGO_WEBHOOK_SECRET unset) }

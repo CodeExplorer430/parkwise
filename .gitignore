@@ -27,6 +27,8 @@ backend/uploads/*
 *.sqlite
 *.sqlite3
 *.cookiejar
+playwright-report/
+test-results/
 
 # Cross-IDE & Editor Local State
 # VS Code (keep shared .vscode/extensions.json & .vscode/settings.json)

@@ -15,7 +15,8 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 | Security, RBAC & Debt Audit v2 | [codebase-audit-v2-2026-12-30.md](../audit/codebase-audit-v2-2026-12-30.md) | Post-Spec-007 RBAC/privacy, rate-limit & performance audit |
 | Architecture Diagrams Pack | [diagrams.md](../architecture/diagrams.md) | 7 Mermaid architecture, ERD, sequence, fee & state diagrams |
 | Role-Based User Manual | [USER-MANUAL.md](../user-manual/USER-MANUAL.md) | Driver, Gate Attendant & Admin operations guide (+ PDF) |
-| OpenAPI 3.1 Specification | [openapi.yaml](../api/openapi.yaml) | Machine-readable contract for all 16 PHP REST endpoints |
+| Defense & Handover Guide | [DEFENSE-HANDOVER-GUIDE.md](../handover/DEFENSE-HANDOVER-GUIDE.md) | 5-min defense script, offline fallback, backup & reset runbook |
+| OpenAPI 3.1 Specification | [openapi.yaml](../api/openapi.yaml) | Machine-readable contract for all 23 PHP REST endpoints |
 | Human Documentation | [README.md](../../README.md) | Setup, CI badge, live links & visual tour |
 
 ## Active Specifications
@@ -30,6 +31,7 @@ Use this index for progressive disclosure (v4.0 Section 3.1). Load only the arti
 | `006` | [specs/006-mobile-qr-avatar-campus-suite/](../../specs/006-mobile-qr-avatar-campus-suite/spec.md) | Verified (Mobile QR Zoom, Profile Photos, Watchlist, Kiosk & Audit Trail) |
 | `007` | `007-business-logic-discrepancy-remediation` | Verified (8 Business-Logic Discrepancies Fixed + Live Cloud) |
 | `008` | `008-rbac-onboarding-hardening-docs-pack` | Verified (RBAC Lockdown, Role Onboarding, Hardening, Diagrams, User Manual PDF, OpenAPI & CI) |
+| `009` | `009-dynamic-slots-stack-upgrade-e2e-handover` | Verified (Dynamic Zones/Bays/Settings, RR7+Vite8+TW4 0-Vuln, Playwright E2E, Demo Video & Handover Scripts) |
 
 ## Architecture Decision Records (ADRs)
 
